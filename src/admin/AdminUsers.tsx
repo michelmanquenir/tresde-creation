@@ -15,7 +15,7 @@ const dateFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short
 const ROLE_HELP: Record<PanelRole, string> = {
   STAFF: 'Productos, stock, ventas y accesorios. No ve Usuarios ni cambia la Configuración.',
   ADMIN: 'Acceso completo, incluido crear usuarios y cambiar la configuración.',
-  SELLER: 'Solo registra ventas a precio de catálogo y ve las suyas. No ve costos, ganancias ni el resto del panel.',
+  SELLER: 'Registra ventas (puede subir el precio, no bajarlo) y ve solo las suyas. No ve costos, ganancias ni el resto del panel.',
 }
 
 // Usuarios del panel: el administrador crea las cuentas de sus trabajadores (no hay registro público)

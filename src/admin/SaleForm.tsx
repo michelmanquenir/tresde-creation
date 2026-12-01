@@ -10,7 +10,7 @@ type Props = {
   settings: CostSettings | null
   /** Para elegir quién hizo la venta (admin y trabajadores). Vacío: queda quien la registra. */
   sellers?: SaleSeller[]
-  /** Vendedor: precio de catálogo fijo, fecha de hoy y sin costos ni ganancia. */
+  /** Vendedor: puede subir el precio (no bajarlo), fecha de hoy y sin costos ni ganancia. */
   seller?: boolean
   initialProductId?: string
   onSaved: (sale: Sale) => void
@@ -52,6 +52,7 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
   const qty = Math.max(0, Math.floor(Number(quantity) || 0))
   const price = Number(unitPrice) || 0
   const total = qty * price
+  const diff = product && price > 0 ? price - product.price : 0 // respecto al catálogo
   const cost = product && settings ? computeCost(product.cost, product.material, settings) : null
   // En las ventas solo se descuenta la materia prima (filamento + accesorios); la luz es solo para el precio sugerido
   const materials = cost ? cost.filament + cost.accessories : 0
@@ -72,6 +73,8 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
     if (!product) errs.productId = 'Elige el producto vendido.'
     if (qty < 1) errs.quantity = 'La cantidad mínima es 1.'
     if (!(price > 0)) errs.unitPrice = 'El precio debe ser mayor a 0.'
+    else if (!Number.isInteger(price)) errs.unitPrice = 'El precio debe ser un número entero.'
+    else if (seller && diff < 0) errs.unitPrice = `No puedes vender bajo el precio de catálogo (${formatPrice(product!.price)}).`
     if (overStock) errs.quantity = `Solo quedan ${product!.stock} en stock.`
     if (!payment) errs.paymentMethod = 'Elige cómo pagó el cliente.'
     setErrors(errs)
@@ -84,7 +87,7 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
         productId,
         color: color || undefined,
         quantity: qty,
-        unitPrice: seller ? undefined : price,
+        unitPrice: price,
         channel,
         customer: customer.trim() || undefined,
         note: note.trim() || undefined,
@@ -150,18 +153,37 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
               <input type="number" min={1} step={1} inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
               {errors.quantity && <span className="field-error">{errors.quantity}</span>}
             </label>
-            {seller ? (
-              <label className="field">
-                Precio unitario
-                <input value={product ? formatPrice(product.price) : ''} readOnly disabled placeholder="Precio de catálogo" />
-              </label>
-            ) : (
-              <label className="field">
-                <span>Precio unitario * <span className="muted small">(con descuento, si hubo)</span></span>
-                <input type="number" min={0} step={10} inputMode="numeric" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
-                {errors.unitPrice && <span className="field-error">{errors.unitPrice}</span>}
-              </label>
-            )}
+            <div className="field">
+              <label htmlFor="sale-price">Precio final por unidad *</label>
+              <input
+                id="sale-price"
+                type="number"
+                min={0}
+                step={10}
+                inputMode="numeric"
+                value={unitPrice}
+                onChange={(e) => setUnitPrice(e.target.value)}
+                disabled={!product}
+                placeholder="Ej: 2000"
+              />
+              {errors.unitPrice && <span className="field-error">{errors.unitPrice}</span>}
+              {product && (
+                <span className="muted small">
+                  Catálogo: {formatPrice(product.price)}
+                  {diff !== 0 ? (
+                    <>
+                      {' · '}
+                      <strong>{diff > 0 ? '+' : '−'}{formatPrice(Math.abs(diff))} c/u</strong>{' '}
+                      <button type="button" className="price-reset" onClick={() => setUnitPrice(String(product.price))}>
+                        Volver al de catálogo
+                      </button>
+                    </>
+                  ) : (
+                    ` · puedes ${seller ? 'subirlo' : 'cambiarlo'} si el producto varía`
+                  )}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="field-row">

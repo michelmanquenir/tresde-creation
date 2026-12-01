@@ -27,7 +27,7 @@ function startOf(period: Period) {
 
 const revenue = (s: Sale) => s.quantity * s.unitPrice
 
-// Ventas del vendedor: registra ventas a precio de catálogo y ve solo las suyas (sin costos ni ganancias)
+// Ventas del vendedor: registra ventas a precio de catálogo o mayor y ve solo las suyas (sin costos ni ganancias)
 export default function SellerSales() {
   const { session } = useAuth()
   const { visibleProducts, status, reload: reloadStore } = useProducts()
