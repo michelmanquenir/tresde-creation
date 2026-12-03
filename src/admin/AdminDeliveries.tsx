@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { useProducts } from '../context/ProductsContext'
 import Icon from '../components/Icon'
+import ProductImage from '../components/ProductImage'
 import DeliveryForm from './DeliveryForm'
 
 const dateFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -90,6 +91,7 @@ export default function AdminDeliveries() {
     } else setNotice(d.status === 'REJECTED' ? 'Entrega rechazada. No se sumó stock.' : 'Entrega cancelada.')
   }
 
+  const productsById = new Map((products ?? []).map((p) => [p.id, p]))
   const all = list ?? []
   const inboxCount = all.filter((d) => d.status === 'PENDING' && same(d.recipientUsername, me)).length
   const shown = all.filter((d) => {
@@ -156,7 +158,7 @@ export default function AdminDeliveries() {
       ) : (
         <ul className="delivery-list">
           {shown.map((d) => (
-            <DeliveryCard key={d.id} delivery={d} me={me} isAdmin={isAdmin} onChange={replace} onResolved={onResolved} />
+            <DeliveryCard key={d.id} delivery={d} me={me} isAdmin={isAdmin} productsById={productsById} onChange={replace} onResolved={onResolved} />
           ))}
         </ul>
       )}
@@ -166,6 +168,7 @@ export default function AdminDeliveries() {
 
 type CardProps = {
   delivery: Delivery
+  productsById: Map<string, Product>
   me: string
   isAdmin: boolean
   onChange: (d: Delivery) => void
@@ -181,7 +184,7 @@ const RESOLVED_VERB: Record<DeliveryStatus, string> = {
   CANCELLED: 'canceló la entrega',
 }
 
-function DeliveryCard({ delivery: d, me, isAdmin, onChange, onResolved }: CardProps) {
+function DeliveryCard({ delivery: d, me, isAdmin, productsById, onChange, onResolved }: CardProps) {
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -253,12 +256,20 @@ function DeliveryCard({ delivery: d, me, isAdmin, onChange, onResolved }: CardPr
       </div>
 
       <ul className="delivery-items">
-        {d.items.map((i, idx) => (
-          <li key={idx}>
-            <strong>{i.quantity}×</strong> {i.productName}
-            {!i.productId && <span className="muted small"> (producto eliminado)</span>}
-          </li>
-        ))}
+        {d.items.map((i, idx) => {
+          const p = i.productId ? productsById.get(i.productId) : undefined
+          return (
+            <li key={idx}>
+              <span className="delivery-item-thumb">
+                {p ? <ProductImage product={p} /> : <Icon name="image" size={16} />}
+              </span>
+              <span>
+                <strong>{i.quantity}×</strong> {i.productName}
+                {!i.productId && <span className="muted small"> (producto eliminado)</span>}
+              </span>
+            </li>
+          )
+        })}
       </ul>
 
       <ol className="delivery-timeline">

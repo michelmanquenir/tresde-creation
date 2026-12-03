@@ -1,20 +1,30 @@
-import { useState, type FormEvent } from 'react'
-import type { Product } from '../data/catalog'
+import { useMemo, useState, type FormEvent } from 'react'
+import { LOW_STOCK, type Product } from '../data/catalog'
 import { deliveriesApi, type Delivery, type Recipient } from '../api/deliveries'
 import { ApiError } from '../api/client'
 import { ROLE_LABEL } from '../auth/authService'
+import { useCategories } from '../context/CategoriesContext'
 import Icon from '../components/Icon'
+import ProductImage from '../components/ProductImage'
 
 type Props = {
   products: Product[]
   recipients: Recipient[]
-  /** Producto ya elegido en la primera línea (ej. recién creado). */
+  /** Producto ya agregado al detalle (ej. recién creado). */
   initialProductId?: string
   onSaved: (delivery: Delivery) => void
   onCancel: () => void
 }
 
-type Line = { key: number; productId: string; quantity: string }
+/** Línea del detalle: producto y cantidad (texto, para poder borrar y escribir). */
+type Line = { productId: string; quantity: string }
+
+type Sort = 'new' | 'name' | 'stock'
+const SORTS: { key: Sort; label: string }[] = [
+  { key: 'new', label: 'Más nuevos' },
+  { key: 'name', label: 'Nombre (A-Z)' },
+  { key: 'stock', label: 'Menos stock' },
+]
 
 const today = () => {
   const d = new Date()
@@ -28,34 +38,75 @@ const toDeliveredAt = (value: string) => {
   return new Date(y, m - 1, d, 12).toISOString()
 }
 
-let nextKey = 1
-const newLine = (): Line => ({ key: nextKey++, productId: '', quantity: '1' })
+/** Ignora mayúsculas y tildes: "dragon" encuentra "Dragón". */
+const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-// Formulario para registrar una entrega de inventario (uno o varios productos)
+const units = (n: number) => `${n} ${n === 1 ? 'unidad' : 'unidades'}`
+
+// Formulario para registrar una entrega de inventario: se buscan los productos (con foto) y se arma el detalle
 export default function DeliveryForm({ products, recipients, initialProductId, onSaved, onCancel }: Props) {
+  const { categories, getCategory } = useCategories()
   const [recipient, setRecipient] = useState(recipients.length === 1 ? recipients[0].username : '')
   const [date, setDate] = useState(today)
   const [note, setNote] = useState('')
-  const [lines, setLines] = useState<Line[]>(() => [
-    { ...newLine(), productId: products.some((p) => p.id === initialProductId) ? initialProductId! : '' },
-  ])
+  const [lines, setLines] = useState<Line[]>(() =>
+    products.some((p) => p.id === initialProductId) ? [{ productId: initialProductId!, quantity: '1' }] : [],
+  )
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('')
+  const [sort, setSort] = useState<Sort>('new')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products])
   const qtyOf = (l: Line) => Math.max(0, Math.floor(Number(l.quantity) || 0))
-  const total = lines.reduce((sum, l) => sum + (l.productId ? qtyOf(l) : 0), 0)
+  const total = lines.reduce((sum, l) => sum + qtyOf(l), 0)
+  const inDetail = new Map(lines.map((l) => [l.productId, qtyOf(l)]))
 
-  const setLine = (key: number, patch: Partial<Line>) =>
-    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)))
+  // Resultados del buscador
+  const results = useMemo(() => {
+    const words = normalize(query).split(/\s+/).filter(Boolean)
+    const list = products.filter((p) => {
+      if (category && p.category !== category && !p.categories?.includes(category)) return false
+      const text = normalize(`${p.name} ${getCategory(p.category)?.name ?? ''} ${p.material}`)
+      return words.every((w) => text.includes(w))
+    })
+    return list.sort((a, b) =>
+      sort === 'name'
+        ? a.name.localeCompare(b.name, 'es')
+        : sort === 'stock'
+          ? a.stock - b.stock || a.name.localeCompare(b.name, 'es')
+          : (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
+    )
+  }, [products, query, category, sort, getCategory])
+
+  // Solo las categorías que tienen productos
+  const usedCategories = categories.filter((c) => products.some((p) => p.category === c.slug || p.categories?.includes(c.slug)))
+
+  /** Agrega el producto al detalle (o suma 1 si ya estaba). */
+  const add = (p: Product) => {
+    setErrors(({ items: _ok, ...rest }) => rest)
+    setLines((prev) =>
+      prev.some((l) => l.productId === p.id)
+        ? prev.map((l) => (l.productId === p.id ? { ...l, quantity: String(qtyOf(l) + 1) } : l))
+        : [...prev, { productId: p.id, quantity: '1' }],
+    )
+  }
+  const setQty = (productId: string, quantity: string) =>
+    setLines((prev) => prev.map((l) => (l.productId === productId ? { ...l, quantity } : l)))
+  const step = (productId: string, delta: number) =>
+    setLines((prev) =>
+      prev.map((l) => (l.productId === productId ? { ...l, quantity: String(Math.max(1, qtyOf(l) + delta)) } : l)),
+    )
+  const remove = (productId: string) => setLines((prev) => prev.filter((l) => l.productId !== productId))
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
     const errs: Record<string, string> = {}
     if (!recipient) errs.recipientUsername = 'Elige a quién le entregas.'
-    const filled = lines.filter((l) => l.productId)
-    if (filled.length === 0) errs.items = 'Agrega al menos un producto.'
-    else if (filled.some((l) => qtyOf(l) < 1)) errs.items = 'Cada producto debe tener al menos 1 unidad.'
+    if (lines.length === 0) errs.items = 'Busca y agrega al menos un producto.'
+    else if (lines.some((l) => qtyOf(l) < 1)) errs.items = 'Cada producto debe tener al menos 1 unidad.'
     setErrors(errs)
     setError('')
     if (Object.keys(errs).length) return
@@ -66,7 +117,7 @@ export default function DeliveryForm({ products, recipients, initialProductId, o
         recipientUsername: recipient,
         deliveredAt: toDeliveredAt(date),
         note: note.trim() || undefined,
-        items: filled.map((l) => ({ productId: l.productId, quantity: qtyOf(l) })),
+        items: lines.map((l) => ({ productId: l.productId, quantity: qtyOf(l) })),
       })
       onSaved(saved)
     } catch (err) {
@@ -110,45 +161,156 @@ export default function DeliveryForm({ products, recipients, initialProductId, o
             </label>
           </div>
 
-          <div className="field">
-            Detalle *
-            <div className="delivery-lines">
-              {lines.map((l) => (
-                <div key={l.key} className="delivery-line">
-                  <select value={l.productId} onChange={(e) => setLine(l.key, { productId: e.target.value })} aria-label="Producto">
-                    <option value="">Elige un producto…</option>
-                    {products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · {p.stock} en stock
-                      </option>
-                    ))}
-                  </select>
+          <div className="dpick">
+            {/* ── Buscar productos ── */}
+            <section className="dpick-browse" aria-label="Buscar productos">
+              <div className="dpick-tools">
+                <div className="search dpick-search">
+                  <Icon name="search" size={18} />
                   <input
-                    type="number"
-                    min={1}
-                    step={1}
-                    inputMode="numeric"
-                    value={l.quantity}
-                    onChange={(e) => setLine(l.key, { quantity: e.target.value })}
-                    aria-label="Cantidad"
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Buscar producto, categoría o material…"
+                    aria-label="Buscar producto"
                   />
-                  <button
-                    type="button"
-                    className="icon-btn danger"
-                    disabled={lines.length === 1}
-                    onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))}
-                    aria-label="Quitar producto"
-                    title="Quitar"
-                  >
-                    <Icon name="trash" size={17} />
+                  {query && (
+                    <button type="button" className="dpick-clear" onClick={() => setQuery('')} aria-label="Borrar búsqueda">
+                      <Icon name="close" size={16} />
+                    </button>
+                  )}
+                </div>
+                <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Ordenar">
+                  {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                </select>
+              </div>
+
+              {usedCategories.length > 1 && (
+                <div className="chips dpick-cats" role="group" aria-label="Categoría">
+                  <button type="button" className={`chip sm ${!category ? 'active' : ''}`} aria-pressed={!category} onClick={() => setCategory('')}>
+                    Todas
+                  </button>
+                  {usedCategories.map((c) => (
+                    <button
+                      key={c.slug}
+                      type="button"
+                      className={`chip sm ${category === c.slug ? 'active' : ''}`}
+                      aria-pressed={category === c.slug}
+                      onClick={() => setCategory(category === c.slug ? '' : c.slug)}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <p className="muted small dpick-count">
+                {results.length === products.length
+                  ? `${products.length} productos · toca uno para agregarlo`
+                  : `${results.length} de ${products.length} productos`}
+              </p>
+
+              {results.length === 0 ? (
+                <div className="dpick-empty">
+                  <Icon name="search" size={28} />
+                  <p className="muted">No hay productos que coincidan con “{query}”.</p>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => (setQuery(''), setCategory(''))}>
+                    Ver todos
                   </button>
                 </div>
-              ))}
-            </div>
-            <button type="button" className="color-add" onClick={() => setLines((prev) => [...prev, newLine()])}>
-              <Icon name="plus" size={16} /> Agregar otro producto
-            </button>
-            {errors.items && <span className="field-error">{errors.items}</span>}
+              ) : (
+                <ul className="dpick-grid">
+                  {results.map((p) => {
+                    const added = inDetail.get(p.id)
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          className={`dpick-card ${added !== undefined ? 'is-added' : ''}`}
+                          onClick={() => add(p)}
+                          aria-label={`${added !== undefined ? 'Sumar una unidad de' : 'Agregar'} ${p.name}`}
+                        >
+                          <span className="dpick-thumb">
+                            <ProductImage product={p} />
+                            {added !== undefined && <span className="dpick-badge">{added}</span>}
+                            {p.hidden && <span className="dpick-hidden">Oculto</span>}
+                          </span>
+                          <span className="dpick-name">{p.name}</span>
+                          <span className="dpick-meta">
+                            <span className="muted">{getCategory(p.category)?.name ?? ''}</span>
+                            <span className={`dpick-stock ${!p.stock ? 'is-out' : p.stock <= LOW_STOCK ? 'is-low' : ''}`}>
+                              {p.stock ? `${p.stock} en stock` : 'Sin stock'}
+                            </span>
+                          </span>
+                          {p.colors.length > 0 && (
+                            <span className="dpick-colors" aria-hidden="true">
+                              {p.colors.slice(0, 5).map((c) => <span key={c} className="swatch sm" style={{ background: c }} />)}
+                            </span>
+                          )}
+                          <span className="dpick-add" aria-hidden="true">
+                            <Icon name="plus" size={14} /> {added !== undefined ? 'Sumar 1' : 'Agregar'}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {/* ── Detalle de la entrega ── */}
+            <section className="dpick-detail" aria-label="Detalle de la entrega">
+              <h3 className="dpick-title">
+                Detalle * <span className="muted small">{lines.length ? `${lines.length} ${lines.length === 1 ? 'producto' : 'productos'}` : ''}</span>
+              </h3>
+              {lines.length === 0 ? (
+                <div className="dpick-empty">
+                  <Icon name="truck" size={28} />
+                  <p className="muted small">Busca los productos a la izquierda y tócalos para agregarlos aquí.</p>
+                </div>
+              ) : (
+                <ul className="dpick-lines">
+                  {lines.map((l) => {
+                    const p = byId.get(l.productId)
+                    if (!p) return null
+                    return (
+                      <li key={l.productId} className="dpick-line">
+                        <span className="dpick-line-thumb"><ProductImage product={p} /></span>
+                        <span className="dpick-line-info">
+                          <strong>{p.name}</strong>
+                          <span className="muted small">
+                            Stock {p.stock} → {p.stock + qtyOf(l)} al aceptar
+                          </span>
+                        </span>
+                        <span className="qty dpick-qty">
+                          <button type="button" onClick={() => step(p.id, -1)} disabled={qtyOf(l) <= 1} aria-label={`Restar una unidad de ${p.name}`}>
+                            <Icon name="minus" size={14} />
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            inputMode="numeric"
+                            value={l.quantity}
+                            onChange={(e) => setQty(p.id, e.target.value)}
+                            onBlur={() => qtyOf(l) < 1 && setQty(p.id, '1')}
+                            aria-label={`Cantidad de ${p.name}`}
+                          />
+                          <button type="button" onClick={() => step(p.id, 1)} aria-label={`Sumar una unidad de ${p.name}`}>
+                            <Icon name="plus" size={14} />
+                          </button>
+                        </span>
+                        <button type="button" className="icon-btn danger" onClick={() => remove(p.id)} title="Quitar" aria-label={`Quitar ${p.name}`}>
+                          <Icon name="trash" size={16} />
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              {errors.items && <span className="field-error">{errors.items}</span>}
+              {total > 0 && <p className="dpick-total">Total: <strong>{units(total)}</strong></p>}
+            </section>
           </div>
 
           <label className="field">
@@ -158,7 +320,7 @@ export default function DeliveryForm({ products, recipients, initialProductId, o
 
           <div className="delivery-form-foot">
             <span className="muted">
-              {total > 0 ? `${total} ${total === 1 ? 'unidad' : 'unidades'} en total` : 'Sin productos aún'}
+              {total > 0 ? `${units(total)} en total` : 'Sin productos aún'}
               {' · '}el stock se suma cuando la acepten
             </span>
             <button type="submit" className="btn btn-primary" disabled={saving}>
