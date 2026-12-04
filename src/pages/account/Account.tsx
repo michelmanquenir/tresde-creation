@@ -9,7 +9,7 @@ export default function Account() {
   const { session, logout } = useAuth()
   const navigate = useNavigate()
 
-  if (!session) return <Navigate to="/cuenta/ingresar" replace state={{ from: '/cuenta' }} />
+  if (!session) return <Navigate to="/" replace />
 
   const onLogout = () => {
     logout()

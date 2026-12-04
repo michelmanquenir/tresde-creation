@@ -44,7 +44,6 @@ export default function Footer() {
       </div>
       <div className="container footer-bottom muted small">
         <span>© {YEAR} {STORE_NAME}. Todos los derechos reservados.</span>
-        <Link to="/admin">Administrar tienda</Link>
       </div>
     </footer>
   )

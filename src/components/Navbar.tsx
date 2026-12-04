@@ -14,7 +14,8 @@ export default function Navbar() {
   const { session } = useAuth()
   const { categories } = useCategories()
   const isAdmin = canUsePanel(session?.role)
-  const accountPath = isAdmin ? '/admin' : session ? '/cuenta' : '/cuenta/ingresar'
+  // Sin sesión no se muestra acceso de cuenta: no hay registro público y el login del equipo es privado
+  const accountPath = isAdmin ? '/admin' : '/cuenta'
   const accountLabel = isAdmin
     ? 'Panel de administración'
     : session
@@ -65,9 +66,11 @@ export default function Navbar() {
             Pedido a medida
           </NavLink>
           <ThemePicker />
-          <Link to={accountPath} className="icon-btn" aria-label={accountLabel} title={accountLabel}>
-            <Icon name="user" />
-          </Link>
+          {session && (
+            <Link to={accountPath} className="icon-btn" aria-label={accountLabel} title={accountLabel}>
+              <Icon name="user" />
+            </Link>
+          )}
           <button className="icon-btn cart-btn" onClick={open} aria-label={`Carrito, ${count} productos`}>
             <Icon name="cart" />
             {count > 0 && <span className="badge">{count}</span>}
@@ -108,9 +111,11 @@ export default function Navbar() {
         <NavLink to="/personalizado" className="drawer-link accent" onClick={() => setMenuOpen(false)}>
           <Icon name="upload" /> Pedido a medida
         </NavLink>
-        <NavLink to={accountPath} className="drawer-link" onClick={() => setMenuOpen(false)}>
-          <Icon name="user" /> {isAdmin ? 'Panel de administración' : session ? 'Mi cuenta' : 'Iniciar sesión'}
-        </NavLink>
+        {session && (
+          <NavLink to={accountPath} className="drawer-link" onClick={() => setMenuOpen(false)}>
+            <Icon name="user" /> {isAdmin ? 'Panel de administración' : 'Mi cuenta'}
+          </NavLink>
+        )}
       </aside>
     </header>
   )

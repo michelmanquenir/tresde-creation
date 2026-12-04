@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { canUsePanel } from '../auth/authService'
+import { markPanelDevice, useNoIndex } from '../auth/panelAccess'
 import Icon from '../components/Icon'
 import './admin.css'
 
@@ -17,6 +18,7 @@ export default function AdminLogin() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  useNoIndex()
 
   // Si ya hay sesión de administrador o trabajador, no tiene sentido mostrar el login
   if (canUsePanel(session?.role)) return <Navigate to={from} replace />
@@ -32,10 +34,11 @@ export default function AdminLogin() {
     try {
       const s = await login(username, password, remember)
       if (!canUsePanel(s.role)) {
-        setError('Esta cuenta no tiene acceso al panel de administración.')
+        setError('Usuario o contraseña incorrectos.')
         setLoading(false)
         return
       }
+      markPanelDevice()
       navigate(from, { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.')

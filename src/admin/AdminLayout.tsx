@@ -4,6 +4,7 @@ import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { DELIVERIES_CHANGED_EVENT, deliveriesApi } from '../api/deliveries'
 import { ROLE_LABEL, isSeller } from '../auth/authService'
+import { PANEL_LOGIN_PATH, useNoIndex } from '../auth/panelAccess'
 import Icon from '../components/Icon'
 import ThemePicker from '../components/ThemePicker'
 import './admin.css'
@@ -40,6 +41,7 @@ export default function AdminLayout() {
   // Entregas que esperan que yo las acepte (aviso en el menú)
   const [pendingDeliveries, setPendingDeliveries] = useState(0)
   const seller = isSeller(session?.role)
+  useNoIndex()
 
   useEffect(() => {
     if (seller) return // el vendedor no usa entregas
@@ -59,7 +61,7 @@ export default function AdminLayout() {
 
   const onLogout = () => {
     logout()
-    navigate('/admin/login', { replace: true })
+    navigate(PANEL_LOGIN_PATH, { replace: true })
   }
 
   // El vendedor solo puede estar en Ventas y Productos (lista): cualquier otra sección lo devuelve a Ventas

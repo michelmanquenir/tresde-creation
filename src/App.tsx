@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ProductsProvider } from './context/ProductsContext'
 import { CategoriesProvider } from './context/CategoriesContext'
@@ -11,24 +11,24 @@ import CategoryPage from './pages/CategoryPage'
 import ProductPage from './pages/ProductPage'
 import CustomOrder from './pages/CustomOrder'
 import NotFound from './pages/NotFound'
-import AccountAuth from './pages/account/AccountAuth'
 import Account from './pages/account/Account'
-import AdminLayout from './admin/AdminLayout'
-import AdminDashboard from './admin/AdminDashboard'
-import AdminSettings from './admin/AdminSettings'
-import AdminSales from './admin/AdminSales'
-import AdminAccessories from './admin/AdminAccessories'
-import AdminUsers from './admin/AdminUsers'
-import AdminCategories from './admin/AdminCategories'
-import AdminClosings from './admin/AdminClosings'
-import AdminDeliveries from './admin/AdminDeliveries'
-import SellerSales from './admin/SellerSales'
-import SellerProducts from './admin/SellerProducts'
+const AdminLayout = lazy(() => import('./admin/AdminLayout'))
+const AdminDashboard = lazy(() => import('./admin/AdminDashboard'))
+const AdminSettings = lazy(() => import('./admin/AdminSettings'))
+const AdminSales = lazy(() => import('./admin/AdminSales'))
+const AdminAccessories = lazy(() => import('./admin/AdminAccessories'))
+const AdminUsers = lazy(() => import('./admin/AdminUsers'))
+const AdminCategories = lazy(() => import('./admin/AdminCategories'))
+const AdminClosings = lazy(() => import('./admin/AdminClosings'))
+const AdminDeliveries = lazy(() => import('./admin/AdminDeliveries'))
+const SellerSales = lazy(() => import('./admin/SellerSales'))
+const SellerProducts = lazy(() => import('./admin/SellerProducts'))
 import { isSeller } from './auth/authService'
+import { PANEL_LOGIN_PATH } from './auth/panelAccess'
 import { useAuth } from './context/AuthContext'
-import AdminProducts from './admin/AdminProducts'
-import AdminProductForm from './admin/AdminProductForm'
-import AdminLogin from './admin/AdminLogin'
+const AdminProducts = lazy(() => import('./admin/AdminProducts'))
+const AdminProductForm = lazy(() => import('./admin/AdminProductForm'))
+const AdminLogin = lazy(() => import('./admin/AdminLogin'))
 import RequireAuth from './admin/RequireAuth'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
@@ -82,6 +82,8 @@ export default function App() {
       <ProductsProvider>
         <CartProvider>
           <ScrollToTop />
+          {/* El panel se descarga aparte: los visitantes de la tienda no bajan su código */}
+          <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
           <Routes>
             <Route element={<StoreLayout />}>
               <Route path="/" element={<Home />} />
@@ -90,13 +92,11 @@ export default function App() {
               <Route path="/producto/:id" element={<KeyedById>{(id) => <ProductPage key={id} />}</KeyedById>} />
               <Route path="/personalizado" element={<CustomOrder />} />
               <Route path="/cuenta" element={<Account />} />
-              <Route path="/cuenta/ingresar" element={<AccountAuth />} />
-              {/* Ya no hay registro público: el enlace antiguo lleva al login */}
-              <Route path="/cuenta/registro" element={<Navigate to="/cuenta/ingresar" replace />} />
               <Route path="*" element={<NotFound />} />
             </Route>
 
-            <Route path="/admin/login" element={<AdminLogin />} />
+            {/* Login del panel en una dirección propia (VITE_PANEL_LOGIN_PATH); /admin/login ya no existe */}
+            <Route path={PANEL_LOGIN_PATH} element={<AdminLogin />} />
             <Route
               path="/admin"
               element={
@@ -122,6 +122,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>
           </Routes>
+          </Suspense>
         </CartProvider>
       </ProductsProvider>
       </CategoriesProvider>
