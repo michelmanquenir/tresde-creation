@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { STORE_NAME } from '../data/catalog'
+import BrandLogo from './BrandLogo'
 import { useCategories } from '../context/CategoriesContext'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
@@ -45,10 +46,7 @@ export default function Navbar() {
         </button>
 
         <Link to="/" className="logo" aria-label={`${STORE_NAME}, inicio`}>
-          <span className="logo-mark" aria-hidden="true">
-            <i /><i /><i />
-          </span>
-          {STORE_NAME}
+          <BrandLogo onLight />
         </Link>
 
         <form className="search" onSubmit={onSearch} role="search">
@@ -93,7 +91,7 @@ export default function Navbar() {
       <div className={`drawer-backdrop ${menuOpen ? 'show' : ''}`} onClick={() => setMenuOpen(false)} />
       <aside className={`drawer drawer-left ${menuOpen ? 'show' : ''}`} aria-hidden={!menuOpen}>
         <div className="drawer-head">
-          <span className="logo">{STORE_NAME}</span>
+          <BrandLogo onLight size="sm" />
           <button className="icon-btn" onClick={() => setMenuOpen(false)} aria-label="Cerrar menú">
             <Icon name="close" />
           </button>

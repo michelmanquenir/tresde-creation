@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { STORE_NAME } from '../data/catalog'
+import BrandLogo from './BrandLogo'
 import { useCategories } from '../context/CategoriesContext'
 
 const YEAR = new Date().getFullYear()
@@ -10,7 +11,7 @@ export default function Footer() {
     <footer className="site-footer">
       <div className="container footer-grid">
         <div>
-          <span className="logo">{STORE_NAME}</span>
+          <BrandLogo size="lg" className="footer-logo" />
           <p className="muted">
             Objetos impresos en 3D, diseñados y fabricados capa por capa en nuestro taller.
           </p>

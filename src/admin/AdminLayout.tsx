@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { STORE_NAME } from '../data/catalog'
+import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { DELIVERIES_CHANGED_EVENT, deliveriesApi } from '../api/deliveries'
 import { ROLE_LABEL, isSeller } from '../auth/authService'
@@ -67,8 +67,7 @@ export default function AdminLayout() {
 
   const logo = (
     <Link to={seller ? SELLER_HOME : '/admin'} className="logo">
-      <span className="logo-mark" aria-hidden="true"><i /><i /><i /></span>
-      {STORE_NAME} <span className="admin-pill">Panel</span>
+      <BrandLogo size="sm" /> <span className="admin-pill">Panel</span>
     </Link>
   )
 

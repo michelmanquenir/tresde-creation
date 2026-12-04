@@ -1,4 +1,4 @@
-# tresde-creation
+# Mankers3DN · tienda (frontend)
 
 Frontend de la tienda de impresiones 3D (React + TypeScript + Vite).
 

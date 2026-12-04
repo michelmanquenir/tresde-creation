@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { STORE_NAME } from '../data/catalog'
+import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { canUsePanel } from '../auth/authService'
 import Icon from '../components/Icon'
@@ -46,9 +46,8 @@ export default function AdminLogin() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <Link to="/" className="logo login-logo">
-          <span className="logo-mark" aria-hidden="true"><i /><i /><i /></span>
-          {STORE_NAME}
+        <Link to="/" className="logo login-logo" aria-label="Ir a la tienda">
+          <BrandLogo onLight size="lg" />
         </Link>
         <h1>Panel de administración</h1>
         <p className="muted">Ingresa para gestionar los productos de la tienda.</p>

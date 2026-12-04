@@ -49,7 +49,7 @@ export type Product = {
 // Desde cuántas unidades se avisa "quedan pocas"
 export const LOW_STOCK = 2
 
-export const STORE_NAME = 'TresD'
+export const STORE_NAME = 'Mankers3DN'
 export const CURRENCY = { locale: 'es-CL', code: 'CLP' }
 
 export const formatPrice = (value: number) =>

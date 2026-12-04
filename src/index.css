@@ -534,3 +534,14 @@ body { transition: background-color .25s, color .25s; }
 .stock-status.is-out { color: #c0392b; }
 .stock-msg { display: block; margin: 0; font-size: .82rem; font-weight: 600; color: #a86400; margin-top: 4px; }
 .stock-msg.is-out { color: #c0392b; }
+
+/* ───────── Logo de la marca (BrandLogo) ───────── */
+.brand-logo { display: inline-flex; align-items: center; line-height: 0; flex-shrink: 0; }
+.brand-logo img { width: auto; display: block; }
+.brand-sm img { height: 34px; }
+.brand-md img { height: 42px; }
+.brand-lg img { height: 72px; }
+/* Letras blancas: en fondos claros va sobre una placa oscura */
+.brand-logo.on-light { background: #14131f; border-radius: 12px; padding: 4px 10px; }
+.footer-logo { margin-bottom: 12px; }
+@media (max-width: 560px) { .brand-md img { height: 34px; } }
