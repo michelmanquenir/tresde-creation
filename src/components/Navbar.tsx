@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { STORE_NAME } from '../data/catalog'
 import BrandLogo from './BrandLogo'
@@ -6,6 +6,7 @@ import { useCategories } from '../context/CategoriesContext'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 import { canUsePanel } from '../auth/authService'
+import { PANEL_LOGIN_PATH, isPanelDevice, markPanelDevice } from '../auth/panelAccess'
 import Icon from './Icon'
 import ThemePicker from './ThemePicker'
 
@@ -14,13 +15,17 @@ export default function Navbar() {
   const { session } = useAuth()
   const { categories } = useCategories()
   const isAdmin = canUsePanel(session?.role)
-  // Sin sesión no se muestra acceso de cuenta: no hay registro público y el login del equipo es privado
-  const accountPath = isAdmin ? '/admin' : '/cuenta'
-  const accountLabel = isAdmin
-    ? 'Panel de administración'
-    : session
-      ? `Mi cuenta (${session.name})`
-      : 'Iniciar sesión'
+  // Botón "Panel": visible para cuentas del equipo (admin, trabajador, vendedor) con sesión abierta,
+  // y en navegadores donde alguien del equipo ya entró antes (lleva al login privado).
+  // Un visitante cualquiera no ve ningún acceso: no hay registro público.
+  const knownDevice = useMemo(() => isPanelDevice(), [])
+  useEffect(() => {
+    if (isAdmin) markPanelDevice() // cuentas que ya tenían sesión antes de este cambio
+  }, [isAdmin])
+  const panelPath = isAdmin ? '/admin' : !session && knownDevice ? PANEL_LOGIN_PATH : null
+  const panelLabel = isAdmin
+    ? `Panel de administración (${session?.name})`
+    : 'Entrar al panel'
   const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
   const navigate = useNavigate()
@@ -66,8 +71,14 @@ export default function Navbar() {
             Pedido a medida
           </NavLink>
           <ThemePicker />
-          {session && (
-            <Link to={accountPath} className="icon-btn" aria-label={accountLabel} title={accountLabel}>
+          {panelPath && (
+            <Link to={panelPath} className="nav-panel-btn" aria-label={panelLabel} title={panelLabel}>
+              <Icon name="gear" size={18} />
+              <span className="hide-mobile">Panel</span>
+            </Link>
+          )}
+          {session && !isAdmin && (
+            <Link to="/cuenta" className="icon-btn" aria-label={`Mi cuenta (${session.name})`} title="Mi cuenta">
               <Icon name="user" />
             </Link>
           )}
@@ -111,9 +122,14 @@ export default function Navbar() {
         <NavLink to="/personalizado" className="drawer-link accent" onClick={() => setMenuOpen(false)}>
           <Icon name="upload" /> Pedido a medida
         </NavLink>
-        {session && (
-          <NavLink to={accountPath} className="drawer-link" onClick={() => setMenuOpen(false)}>
-            <Icon name="user" /> {isAdmin ? 'Panel de administración' : 'Mi cuenta'}
+        {panelPath && (
+          <NavLink to={panelPath} className="drawer-link" onClick={() => setMenuOpen(false)}>
+            <Icon name="gear" /> {isAdmin ? 'Panel de administración' : 'Entrar al panel'}
+          </NavLink>
+        )}
+        {session && !isAdmin && (
+          <NavLink to="/cuenta" className="drawer-link" onClick={() => setMenuOpen(false)}>
+            <Icon name="user" /> Mi cuenta
           </NavLink>
         )}
       </aside>
