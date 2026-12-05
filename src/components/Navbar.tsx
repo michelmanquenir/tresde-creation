@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { STORE_NAME } from '../data/catalog'
 import BrandLogo from './BrandLogo'
@@ -6,7 +6,7 @@ import { useCategories } from '../context/CategoriesContext'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 import { canUsePanel } from '../auth/authService'
-import { PANEL_LOGIN_PATH, isPanelDevice, markPanelDevice } from '../auth/panelAccess'
+import { PANEL_LOGIN_PATH } from '../auth/panelAccess'
 import Icon from './Icon'
 import ThemePicker from './ThemePicker'
 
@@ -15,14 +15,9 @@ export default function Navbar() {
   const { session } = useAuth()
   const { categories } = useCategories()
   const isAdmin = canUsePanel(session?.role)
-  // Botón "Panel": visible para cuentas del equipo (admin, trabajador, vendedor) con sesión abierta,
-  // y en navegadores donde alguien del equipo ya entró antes (lleva al login privado).
-  // Un visitante cualquiera no ve ningún acceso: no hay registro público.
-  const knownDevice = useMemo(() => isPanelDevice(), [])
-  useEffect(() => {
-    if (isAdmin) markPanelDevice() // cuentas que ya tenían sesión antes de este cambio
-  }, [isAdmin])
-  const panelPath = isAdmin ? '/admin' : !session && knownDevice ? PANEL_LOGIN_PATH : null
+  // Botón "Panel": con sesión del equipo (admin, trabajador, vendedor) abre el panel; sin sesión lleva
+  // al login. El login se bloquea tras varios intentos fallidos (lo controla el backend).
+  const panelPath = isAdmin ? '/admin' : !session ? PANEL_LOGIN_PATH : null
   const panelLabel = isAdmin
     ? `Panel de administración (${session?.name})`
     : 'Entrar al panel'
