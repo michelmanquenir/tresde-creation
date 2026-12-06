@@ -214,13 +214,16 @@
 .profit-hint.is-loss { color: #c0392b; }
 
 /* ───────── Stock ───────── */
-.stock-editor { display: flex; align-items: center; }
+.stock-view {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--line); font-size: .88rem; white-space: nowrap;
+}
+.stock-view svg { opacity: .55; }
+.stock-view:hover { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+.stock-view:hover svg { opacity: 1; }
+.stock-view.is-out { border-color: #c0392b; color: #c0392b; }
+.stock-view.is-low { border-color: #a86400; color: #a86400; }
 .tag-low { background: #fff1d6; color: #8a5200; }
-.stock-qty input { width: 44px; border: 0; background: transparent; text-align: center; font: inherit; font-size: .9rem; font-weight: 600; color: inherit; padding: 0; -moz-appearance: textfield; appearance: textfield; }
-.stock-qty input::-webkit-outer-spin-button, .stock-qty input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.stock-qty button:disabled { opacity: .35; cursor: default; background: transparent; }
-.stock-qty.is-out { border-color: #c0392b; color: #c0392b; }
-.stock-qty.is-low { border-color: #a86400; color: #a86400; }
 .stock-note { font-size: .76rem; font-weight: 600; }
 .stock-note.is-out { color: #c0392b; }
 .stock-note.is-low { color: #a86400; }

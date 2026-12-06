@@ -12,7 +12,7 @@ export type ProductInput = {
   heightCm?: number
   printHours?: number
   // El formulario no lo envía: un producto nuevo parte en 0 y editar conserva el stock actual.
-  // El stock cambia con entregas aceptadas, ventas o el ajuste rápido de la lista.
+  // El stock solo cambia con entregas aceptadas y ventas (no se edita a mano). El backend lo ignora.
   stock?: number
   colors: string[]
   images: string[]
@@ -38,8 +38,6 @@ export const adminApi = {
       body: { hidden },
       auth: true,
     }),
-  setStock: (id: string, stock: number) =>
-    api<Product>(`/api/admin/products/${encodeURIComponent(id)}/stock`, { method: 'PATCH', body: { stock }, auth: true }),
   remove: (id: string) => api<void>(`/api/admin/products/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true }),
   importAll: (products: unknown[]) =>
     api<Product[]>('/api/admin/products/import', { method: 'POST', body: products, auth: true }),

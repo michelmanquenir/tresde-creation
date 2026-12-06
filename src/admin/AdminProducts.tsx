@@ -6,7 +6,6 @@ import { useProducts } from '../context/ProductsContext'
 import { adminApi } from '../api/products'
 import Icon from '../components/Icon'
 import ProductImage from '../components/ProductImage'
-import StockEditor from './StockEditor'
 import { useCostSettings } from '../api/settings'
 import { computeCost, formatCost, saleSummary, type CostSettings } from '../utils/pricing'
 
@@ -79,12 +78,6 @@ export default function AdminProducts() {
   const onToggleHidden = (p: Product) =>
     run(p.id, async () => {
       const updated = await adminApi.setHidden(p.id, !p.hidden)
-      setProducts((prev) => prev.map((x) => (x.id === p.id ? updated : x)))
-    })
-
-  const onSetStock = (p: Product, stock: number) =>
-    run(p.id, async () => {
-      const updated = await adminApi.setStock(p.id, stock)
       setProducts((prev) => prev.map((x) => (x.id === p.id ? updated : x)))
     })
 
@@ -232,7 +225,15 @@ export default function AdminProducts() {
                 <ProfitHint product={p} settings={costSettings} />
               </span>
               <span role="cell">
-                <StockEditor stock={p.stock ?? 0} disabled={busyId === p.id} onSave={(n) => onSetStock(p, n)} />
+                {/* El stock no se edita a mano: solo suben las entregas aceptadas (y bajan las ventas) */}
+                <Link
+                  to={`/admin/entregas?producto=${encodeURIComponent(p.id)}`}
+                  className={`stock-view ${!p.stock ? 'is-out' : (p.stock ?? 0) <= LOW_STOCK ? 'is-low' : ''}`}
+                  title="El stock sube con entregas. Clic para entregar unidades"
+                >
+                  <strong>{p.stock ?? 0}</strong> u.
+                  <Icon name="truck" size={14} />
+                </Link>
               </span>
               <span role="cell" className="admin-badges">
                 {p.hidden ? <span className="tag tag-muted">Oculto</span> : <span className="tag tag-ok">Visible</span>}
