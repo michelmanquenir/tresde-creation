@@ -26,6 +26,30 @@ export const PERIODS: { key: PeriodKey; label: string }[] = [
  */
 export const PENDING_ONLY: Partial<Record<PeriodKey, boolean>> = { week: true }
 
+/** Fecha local como "AAAA-MM-DD" (el formato de <input type="date">). */
+export function toInputDate(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** "AAAA-MM-DD" → 00:00 hora local de ese día (null si no es válida). */
+export function fromInputDate(value: string): Date | null {
+  const m = /^(d{4})-(d{2})-(d{2})$/.exec(value)
+  if (!m) return null
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** Rango [from, to) que incluye ambos días completos, del "desde" al "hasta" (se ordenan si vienen al revés). */
+export function customRange(fromValue: string, toValue: string): { from?: Date; to?: Date } {
+  let a = fromInputDate(fromValue)
+  let b = fromInputDate(toValue)
+  if (a && b && a > b) [a, b] = [b, a]
+  return {
+    from: a ?? undefined,
+    to: b ? new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1) : undefined,
+  }
+}
+
 /** Lunes 00:00 (hora local) de la semana de `now`. */
 export function weekStart(now = new Date()): Date {
   const offset = (now.getDay() + 6) % 7 // lunes = 0 … domingo = 6

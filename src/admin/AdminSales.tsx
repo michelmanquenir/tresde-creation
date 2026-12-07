@@ -13,6 +13,8 @@ import {
   byChannel,
   groupRevenue,
   periodRange,
+  customRange,
+  toInputDate,
   saleCost,
   saleCostParts,
   saleProfit,
@@ -31,7 +33,10 @@ const compact = (n: number) =>
 export default function AdminSales() {
   const [params, setParams] = useSearchParams()
   const presetProduct = params.get('producto') ?? undefined
-  const [period, setPeriod] = useState<PeriodKey>('week')
+  // 'custom' = rango elegido con el calendario (desde / hasta, ambos días incluidos)
+  const [period, setPeriod] = useState<PeriodKey | 'custom'>('week')
+  const [customFrom, setCustomFrom] = useState('')
+  const [customTo, setCustomTo] = useState('')
   const [sales, setSales] = useState<Sale[] | null>(null)
   const [products, setProducts] = useState<Product[] | null>(null)
   const [error, setError] = useState('')
@@ -47,7 +52,19 @@ export default function AdminSales() {
     salesApi.sellers().then(setSellers).catch(() => {})
   }, [])
 
-  const range = useMemo(() => periodRange(period), [period])
+  const range = useMemo(
+    () => (period === 'custom' ? customRange(customFrom, customTo) : periodRange(period)),
+    [period, customFrom, customTo],
+  )
+
+  // Al abrir el rango personalizado parte con las fechas del período que se estaba viendo
+  const openCustom = () => {
+    if (period === 'custom') return
+    const today = new Date()
+    setCustomFrom(toInputDate(range.from ?? new Date(today.getFullYear(), today.getMonth(), 1)))
+    setCustomTo(toInputDate(range.to && range.to <= today ? new Date(range.to.getTime() - 1) : today))
+    setPeriod('custom')
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -65,7 +82,7 @@ export default function AdminSales() {
     loadProducts()
   }, [])
 
-  const pendingOnly = !!PENDING_ONLY[period]
+  const pendingOnly = period !== 'custom' && !!PENDING_ONLY[period]
   // En la semana en curso las ventas ya cuadradas no cuentan: al cerrar la semana todo vuelve a 0.
   const periodList = useMemo(() => (sales ?? []).filter((s) => !pendingOnly || !s.closingId), [sales, pendingOnly])
   const closedCount = (sales?.length ?? 0) - periodList.length
@@ -152,7 +169,9 @@ export default function AdminSales() {
     const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
-    a.download = `ventas-${period}-${new Date().toISOString().slice(0, 10)}.csv`
+    a.download = period === 'custom'
+      ? `ventas-${customFrom || 'inicio'}-al-${customTo || 'hoy'}.csv`
+      : `ventas-${period}-${new Date().toISOString().slice(0, 10)}.csv`
     a.click()
     URL.revokeObjectURL(a.href)
   }
@@ -193,6 +212,9 @@ export default function AdminSales() {
             {p.label}
           </button>
         ))}
+        <button className={`chip sm ${period === 'custom' ? 'active' : ''}`} aria-pressed={period === 'custom'} onClick={openCustom}>
+          <Icon name="calendar" size={14} /> Rango de fechas
+        </button>
         {sellers.length > 1 && (
           <select className="sales-seller-filter" value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} aria-label="Filtrar por vendedor">
             <option value="">Todos los vendedores</option>
@@ -201,6 +223,26 @@ export default function AdminSales() {
           </select>
         )}
       </div>
+
+      {period === 'custom' && (
+        <div className="sales-range" role="group" aria-label="Rango de fechas">
+          <label>
+            <span>Desde</span>
+            <input type="date" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} />
+          </label>
+          <label>
+            <span>Hasta</span>
+            <input type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} />
+          </label>
+          <span className="muted small">
+            {range.from && range.to
+              ? `${Math.round((range.to.getTime() - range.from.getTime()) / 86400000)} días · ambos días incluidos`
+              : !customFrom && !customTo
+                ? 'Sin fechas: se muestran todas las ventas'
+                : customFrom ? 'Desde esa fecha en adelante' : 'Hasta esa fecha'}
+          </span>
+        </div>
+      )}
 
       {sales && pendingOnly && (
         <p className="muted small">
