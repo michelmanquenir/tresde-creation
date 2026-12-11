@@ -26,6 +26,15 @@ const KINDS: { key: Kind; label: string; icon: string }[] = [
 const LOGO_SRC = '/brand/icon-512.png'
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
+// Link escrito a mano: "instagram.com/x" se completa con https://; con esquema (https:, mailto:, tel:) queda igual
+const hasScheme = (v: string) => /^[a-z][a-z0-9+.-]*:/i.test(v)
+const looksLikeDomain = (v: string) => /^[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(v)
+function normalizeLink(raw: string) {
+  const v = raw.trim()
+  if (!v || hasScheme(v)) return v
+  return looksLikeDomain(v) ? `https://${v}` : v
+}
+
 // Caracteres especiales del formato WIFI: \ ; , : "
 const wifiEscape = (s: string) => s.replace(/([\\;,:"])/g, '\\$1')
 
@@ -193,7 +202,9 @@ export default function AdminQr() {
   const [products, setProducts] = useState<Product[]>([])
 
   const [kind, setKind] = useState<Kind>('store')
-  const [url, setUrl] = useState('https://')
+  const [url, setUrl] = useState('')
+  // Link editado a mano sobre el que propone el tipo elegido (null = usar el propuesto)
+  const [linkEdit, setLinkEdit] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [productId, setProductId] = useState('')
   const [productQuery, setProductQuery] = useState('')
@@ -228,8 +239,8 @@ export default function AdminQr() {
   const product = products.find((p) => p.id === productId)
   const category = categories.find((c) => c.slug === categorySlug)
 
-  // Contenido del QR según el tipo elegido ('' = falta completar)
-  const content = useMemo(() => {
+  // Contenido que propone el tipo elegido ('' = falta completar)
+  const generated = useMemo(() => {
     switch (kind) {
       case 'store':
         return `${origin}/`
@@ -238,7 +249,7 @@ export default function AdminQr() {
       case 'category':
         return category ? `${origin}/categoria/${encodeURIComponent(category.slug)}` : ''
       case 'url':
-        return /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(url.trim()) ? url.trim() : ''
+        return url
       case 'whatsapp': {
         const digits = waPhone.replace(/\D/g, '')
         if (digits.length < 8) return ''
@@ -251,6 +262,16 @@ export default function AdminQr() {
         return text.trim()
     }
   }, [kind, origin, product, category, url, waPhone, waMessage, wifi, text])
+
+  // Al cambiar de tipo, producto, número, etc. el link vuelve a ser el propuesto
+  useEffect(() => setLinkEdit(null), [generated])
+
+  // El campo "Link" es editable en todos los tipos de enlace; Wi-Fi y Texto tienen sus propios campos
+  const editableLink = kind !== 'wifi' && kind !== 'text'
+  const linkValue = kind === 'url' ? url : linkEdit ?? generated
+  const setLinkValue = (v: string) => (kind === 'url' ? setUrl(v) : setLinkEdit(v))
+  const content = editableLink ? normalizeLink(linkValue) : generated
+  const notALink = editableLink && !!content && !hasScheme(content)
 
   // Texto bajo el QR sugerido según el tipo (hasta que el admin lo escriba a mano)
   useEffect(() => {
@@ -351,7 +372,6 @@ export default function AdminQr() {
     return products.filter((p) => !q || norm(p.name).includes(q)).slice(0, 24)
   }, [products, productQuery])
 
-  const isLink = /^https?:\/\//.test(content)
 
   return (
     <>
@@ -408,14 +428,6 @@ export default function AdminQr() {
               </label>
             )}
 
-            {kind === 'url' && (
-              <label className="field">
-                <span>Dirección web</span>
-                <input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://instagram.com/mankers3dn" />
-                {url.trim().length > 8 && !content && <span className="field-error">Escribe una dirección completa, que empiece con https://</span>}
-              </label>
-            )}
-
             {kind === 'whatsapp' && (
               <>
                 <label className="field">
@@ -460,6 +472,52 @@ export default function AdminQr() {
                 <span>Texto</span>
                 <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Ej: Gracias por tu compra 💛" />
               </label>
+            )}
+
+            {editableLink && (
+              <div className="field qr-link">
+                <label htmlFor="qr-link">
+                  {kind === 'url' ? 'Pega o escribe el link' : 'Link del QR'}{' '}
+                  {kind !== 'url' && <span className="muted small">(puedes editarlo)</span>}
+                </label>
+                <div className="qr-link-row">
+                  <Icon name="link" size={18} />
+                  <input
+                    id="qr-link"
+                    type="text"
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={linkValue}
+                    onChange={(e) => setLinkValue(e.target.value)}
+                    placeholder="https://instagram.com/mankers3dn"
+                    autoFocus={kind === 'url'}
+                  />
+                  {linkValue && (
+                    <button type="button" className="icon-btn" onClick={() => setLinkValue('')} aria-label="Borrar link" title="Borrar">
+                      <Icon name="close" size={16} />
+                    </button>
+                  )}
+                </div>
+                <div className="qr-link-foot">
+                  {notALink ? (
+                    <span className="field-hint warn">No parece un link: el QR mostrará este texto tal cual.</span>
+                  ) : content && content !== linkValue.trim() ? (
+                    <span className="muted small">Se usará <strong>{content}</strong></span>
+                  ) : (
+                    <span className="muted small">El QR se actualiza al instante mientras escribes.</span>
+                  )}
+                  {kind !== 'url' && linkEdit !== null && linkEdit !== generated && !!generated && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLinkEdit(null)}>Restaurar</button>
+                  )}
+                </div>
+                <div className="qr-content-actions">
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={!content} onClick={onCopy}>{copied ? '¡Copiado!' : 'Copiar'}</button>
+                  {/^https?:\/\//.test(content) && (
+                    <a className="btn btn-ghost btn-sm" href={content} target="_blank" rel="noreferrer">Probar link</a>
+                  )}
+                </div>
+              </div>
             )}
           </section>
 
@@ -541,14 +599,8 @@ export default function AdminQr() {
 
           {content && !tooLong && (
             <div className="qr-content">
-              <span className="muted small">Contenido</span>
-              <code title={content}>{kind === 'wifi' ? `Red ${wifi.ssid}` : content}</code>
-              <div className="qr-content-actions">
-                {kind !== 'wifi' && (
-                  <button className="btn btn-ghost btn-sm" onClick={onCopy}>{copied ? '¡Copiado!' : 'Copiar'}</button>
-                )}
-                {isLink && <a className="btn btn-ghost btn-sm" href={content} target="_blank" rel="noreferrer">Probar enlace</a>}
-              </div>
+              <span className="muted small">Abre</span>
+              <code title={kind === 'wifi' ? undefined : content}>{kind === 'wifi' ? `Red Wi-Fi ${wifi.ssid}` : content}</code>
             </div>
           )}
 

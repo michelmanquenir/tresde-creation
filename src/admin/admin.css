@@ -606,3 +606,11 @@
   .qr-preview { position: static; }
 }
 @media (max-width: 560px) { .qr-grid2 { grid-template-columns: 1fr; } }
+.qr-link { gap: 8px; }
+.qr-link > label { font-weight: 600; }
+.qr-link-row { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border: 2px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.qr-link-row:focus-within { border-color: var(--accent); }
+.qr-link-row svg { color: var(--ink-2); flex-shrink: 0; }
+.qr-link .qr-link-row input { flex: 1; min-width: 0; height: 46px; border: 0; padding: 0; background: transparent; font: inherit; font-size: 1rem; color: var(--ink); outline: none; }
+.qr-link-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 30px; }
+.qr-link-foot strong { word-break: break-all; }
