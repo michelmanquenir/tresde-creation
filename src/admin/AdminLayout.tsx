@@ -30,6 +30,7 @@ const MENU = [
   { to: '/admin/cuadratura', label: 'Cuadratura', icon: 'wallet', isActive: (p: string) => p === '/admin/cuadratura', adminOnly: true },
   { to: '/admin/categorias', label: 'Categorías', icon: 'layers', isActive: (p: string) => p === '/admin/categorias' },
   { to: '/admin/accesorios', label: 'Accesorios', icon: 'key', isActive: (p: string) => p === '/admin/accesorios' },
+  { to: '/admin/qr', label: 'Códigos QR', icon: 'qr', isActive: (p: string) => p === '/admin/qr', adminOnly: true },
   { to: '/admin/usuarios', label: 'Usuarios', icon: 'user', isActive: (p: string) => p === '/admin/usuarios', adminOnly: true },
   { to: '/admin/configuracion', label: 'Configuración', icon: 'gear', isActive: (p: string) => p === '/admin/configuracion', adminOnly: true },
 ]

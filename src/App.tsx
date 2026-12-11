@@ -22,6 +22,7 @@ const AdminCategories = lazy(() => import('./admin/AdminCategories'))
 const AdminClosings = lazy(() => import('./admin/AdminClosings'))
 const AdminDeliveries = lazy(() => import('./admin/AdminDeliveries'))
 const AdminInventory = lazy(() => import('./admin/AdminInventory'))
+const AdminQr = lazy(() => import('./admin/AdminQr'))
 const SellerSales = lazy(() => import('./admin/SellerSales'))
 const SellerProducts = lazy(() => import('./admin/SellerProducts'))
 import { isSeller } from './auth/authService'
@@ -121,6 +122,7 @@ export default function App() {
               <Route path="configuracion" element={<RequireAuth adminOnly><AdminSettings /></RequireAuth>} />
               <Route path="usuarios" element={<RequireAuth adminOnly><AdminUsers /></RequireAuth>} />
               <Route path="cuadratura" element={<RequireAuth adminOnly><AdminClosings /></RequireAuth>} />
+              <Route path="qr" element={<RequireAuth adminOnly><AdminQr /></RequireAuth>} />
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>
           </Routes>
