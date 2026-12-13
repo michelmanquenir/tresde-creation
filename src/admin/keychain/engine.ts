@@ -133,14 +133,14 @@ export function detectBackground(q: Quantized): number {
 
 // ── Diseño ─────────────────────────────────────────────────────────────────────
 
-export type Layer = { enabled: boolean; height: number; color: string }
+/** Un filamento de la impresora: su color y cuánto sobresale lo que se imprime con él (el 1 es la base). */
+export type Filament = { color: string; height: number }
 export type BaseShape = 'outline' | 'rect' | 'circle'
 export type RingPos = 'none' | 'left' | 'center' | 'right'
 
 export type Design = {
   cell: number // mm por celda
   baseThickness: number
-  baseColor: string
   shape: BaseShape
   border: number // mm de base alrededor del dibujo
   corner: number // radio de esquinas (rectángulo)
@@ -148,10 +148,56 @@ export type Design = {
   ring: RingPos
   ringOuter: number // diámetro exterior del aro
   ringHole: number // diámetro del agujero
-  layers: Layer[]
+  filaments: Filament[] // [0] = filamento de la base
+  assign: number[] // por cada color de la imagen: índice de filamento, o -1 = no se imprime
 }
 
-export type Part = { name: string; color: string; heights: Float32Array; zOffset: number }
+/** extruder: número de filamento (1 = base) para asignarlo en el laminador. */
+export type Part = { name: string; color: string; extruder: number; heights: Float32Array; zOffset: number }
+
+/**
+ * Reparte los colores de la imagen entre los filamentos disponibles: junta los tonos parecidos
+ * (degradados, brillos, sombras) hasta que alcancen. El fondo queda sin imprimir y su color va a la base.
+ */
+export function autoAssign(q: Quantized, background: number, slots: number, previous?: Filament[]): { filaments: Filament[]; assign: number[] } {
+  const groups = q.palette
+    .map((p, i) => ({ members: [i], rgb: p.rgb as RGB, count: p.count }))
+    .filter((g) => g.members[0] !== background)
+  const merge = (a: number, b: number) => {
+    const ga = groups[a], gb = groups[b], total = ga.count + gb.count
+    ga.rgb = [0, 1, 2].map((k) => (ga.rgb[k] * ga.count + gb.rgb[k] * gb.count) / total) as RGB
+    ga.count = total
+    ga.members.push(...gb.members)
+    groups.splice(b, 1)
+  }
+  const closest = () => {
+    let best = [0, 1], bestD = Infinity
+    for (let a = 0; a < groups.length; a++) for (let b = a + 1; b < groups.length; b++) {
+      const d = dist2(groups[a].rgb, groups[b].rgb)
+      if (d < bestD) { bestD = d; best = [a, b] }
+    }
+    return { pair: best, d: bestD }
+  }
+  const reliefSlots = Math.max(1, slots - 1)
+  // Tonos muy parecidos siempre se juntan; luego, hasta que alcancen los filamentos
+  for (let c = closest(); groups.length > 1 && (c.d < 48 ** 2 || groups.length > reliefSlots); c = closest()) merge(c.pair[0], c.pair[1])
+  groups.sort((a, b) => b.count - a.count)
+
+  const baseColor = background >= 0 ? rgbToHex(q.palette[background].rgb) : '#f5f5f5'
+  const filaments: Filament[] = [{ color: previous?.[0]?.color ?? baseColor, height: previous?.[0]?.height ?? 1 }]
+  const spare = ['#222222', '#d62839', '#1f6feb', '#2fb344', '#ffd23f', '#8e44ad', '#ff7a00']
+  for (let s = 1; s < slots; s++) {
+    const g = slots > 1 ? groups[s - 1] : undefined
+    filaments.push({ color: g ? rgbToHex(g.rgb.map(Math.round) as RGB) : spare[(s - 1) % spare.length], height: previous?.[s]?.height ?? 1 })
+  }
+  const assign = q.palette.map((_, i) => {
+    if (i === background) return -1
+    if (slots === 1) return 0
+    const g = groups.findIndex((gr) => gr.members.includes(i))
+    return g < 0 ? -1 : g + 1
+  })
+  return { filaments, assign }
+}
 export type Model = { cols: number; rows: number; cell: number; parts: Part[]; size: { x: number; y: number; z: number } }
 
 function disk(mask: { [i: number]: number }, cols: number, rows: number, cx: number, cy: number, r: number, value: number) {
@@ -179,9 +225,10 @@ export function buildModel(q: Quantized, d: Design): Model | null {
   let minX = cols, minY = rows, maxX = -1, maxY = -1
   for (let y = 0; y < q.rows; y++) for (let x = 0; x < q.cols; x++) {
     const l = q.labels[y * q.cols + x]
-    if (l < 0 || !d.layers[l]?.enabled) continue
+    const slot = l < 0 ? -1 : d.assign[l] ?? -1
+    if (slot < 0 || !d.filaments[slot]) continue
     const gx = x + margin, gy = y + margin
-    label[gy * cols + gx] = l
+    label[gy * cols + gx] = slot // desde aquí "label" es el filamento
     minX = Math.min(minX, gx); maxX = Math.max(maxX, gx); minY = Math.min(minY, gy); maxY = Math.max(maxY, gy)
   }
   if (maxX < 0) return null
@@ -240,12 +287,12 @@ export function buildModel(q: Quantized, d: Design): Model | null {
 
   // Alturas por pieza
   const baseH = new Float32Array(n)
-  const layerH = d.layers.map(() => new Float32Array(n))
+  const layerH = d.filaments.map(() => new Float32Array(n))
   for (let i = 0; i < n; i++) {
     if (!base[i]) continue
     baseH[i] = d.baseThickness
-    const l = label[i]
-    if (l >= 0 && d.layers[l].height > 0) layerH[l][i] = d.layers[l].height
+    const s = label[i]
+    if (s >= 0 && d.filaments[s].height > 0) layerH[s][i] = d.filaments[s].height
   }
 
   // Recorte al tamaño real
@@ -258,14 +305,14 @@ export function buildModel(q: Quantized, d: Design): Model | null {
     return out
   }
 
-  const parts: Part[] = [{ name: 'base', color: d.baseColor, heights: crop(baseH), zOffset: 0 }]
+  const parts: Part[] = [{ name: 'base', color: d.filaments[0].color, extruder: 1, heights: crop(baseH), zOffset: 0 }]
   let maxLayer = 0
-  d.layers.forEach((layer, l) => {
-    if (!layer.enabled || layer.height <= 0) return
-    const h = crop(layerH[l])
+  d.filaments.forEach((f, s) => {
+    if (f.height <= 0) return
+    const h = crop(layerH[s])
     if (!h.some((v) => v > 0)) return
-    parts.push({ name: `color-${l + 1}`, color: layer.color, heights: h, zOffset: d.baseThickness })
-    maxLayer = Math.max(maxLayer, layer.height)
+    parts.push({ name: `relieve-filamento-${s + 1}`, color: f.color, extruder: s + 1, heights: h, zOffset: d.baseThickness })
+    maxLayer = Math.max(maxLayer, f.height)
   })
   return { cols: cc, rows: rr, cell: c, parts, size: { x: cc * c, y: rr * c, z: d.baseThickness + maxLayer } }
 }
@@ -367,3 +414,61 @@ export function toStl(meshes: Mesh[]): Blob {
 }
 
 export const rgbToHex = ([r, g, b]: RGB) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')
+
+// ── 3MF (varias piezas, cada una con su filamento) ──────────────────────────────
+
+const xmlEscape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const num = (v: number) => (Math.round(v * 10000) / 10000).toString()
+
+/**
+ * 3MF con un objeto formado por varias partes (base + relieves). Incluye la asignación de filamento
+ * de cada parte en el formato de OrcaSlicer / Bambu Studio / Snapmaker Orca (Metadata/model_settings.config).
+ * center: dónde queda el llavero en la cama (mm).
+ */
+export async function to3mf(name: string, parts: { part: Part; mesh: Mesh }[], center: [number, number]): Promise<Blob> {
+  const { zipSync, strToU8 } = await import('fflate')
+  const assemblyId = parts.length + 1
+  const objects = parts.map(({ part, mesh }, i) => {
+    const p = mesh.positions
+    const verts: string[] = []
+    for (let v = 0; v < p.length; v += 3) verts.push(`<vertex x="${num(p[v])}" y="${num(p[v + 1])}" z="${num(p[v + 2])}"/>`)
+    const tris: string[] = []
+    for (let t = 0; t < mesh.indices.length; t += 3) tris.push(`<triangle v1="${mesh.indices[t]}" v2="${mesh.indices[t + 1]}" v3="${mesh.indices[t + 2]}"/>`)
+    return `<object id="${i + 1}" name="${xmlEscape(part.name)}" type="model"><mesh><vertices>${verts.join('')}</vertices><triangles>${tris.join('')}</triangles></mesh></object>`
+  })
+  // Centrar el conjunto en (0,0) y luego ubicarlo en la cama
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const { mesh } of parts) for (let v = 0; v < mesh.positions.length; v += 3) {
+    minX = Math.min(minX, mesh.positions[v]); maxX = Math.max(maxX, mesh.positions[v])
+    minY = Math.min(minY, mesh.positions[v + 1]); maxY = Math.max(maxY, mesh.positions[v + 1])
+  }
+  const tx = center[0] - (minX + maxX) / 2, ty = center[1] - (minY + maxY) / 2
+  const components = parts.map((_, i) => `<component objectid="${i + 1}"/>`).join('')
+  const model = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="es-CL" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+<metadata name="Title">${xmlEscape(name)}</metadata>
+<metadata name="Application">Mankers3DN</metadata>
+<resources>${objects.join('')}<object id="${assemblyId}" name="${xmlEscape(name)}" type="model"><components>${components}</components></object></resources>
+<build><item objectid="${assemblyId}" transform="1 0 0 0 1 0 0 0 1 ${num(tx)} ${num(ty)} 0"/></build>
+</model>`
+  const settings = `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <object id="${assemblyId}">
+    <metadata key="name" value="${xmlEscape(name)}"/>
+    <metadata key="extruder" value="1"/>
+${parts.map(({ part }, i) => `    <part id="${i + 1}" subtype="normal_part">
+      <metadata key="name" value="${xmlEscape(part.name)}"/>
+      <metadata key="extruder" value="${part.extruder}"/>
+    </part>`).join('\n')}
+  </object>
+</config>`
+  const files = {
+    '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/></Types>`),
+    '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`),
+    '3D/3dmodel.model': strToU8(model),
+    'Metadata/model_settings.config': strToU8(settings),
+  }
+  return new Blob([zipSync(files, { level: 6 })], { type: 'model/3mf' })
+}
