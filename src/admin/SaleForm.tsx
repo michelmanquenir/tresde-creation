@@ -3,6 +3,7 @@ import { formatPrice, type Product } from '../data/catalog'
 import { CHANNELS, PAYMENT_METHODS, salesApi, type PaymentMethod, type Sale, type SaleSeller } from '../api/sales'
 import { ApiError } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import SaleProductPicker from './SaleProductPicker'
 import { computeCost, formatCost, saleSummary, type CostSettings } from '../utils/pricing'
 
 type Props = {
@@ -113,20 +114,10 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
       </div>
       {error && <div className="alert">{error}</div>}
 
+      <SaleProductPicker products={products} value={productId} onPick={pickProduct} error={errors.productId} />
+
       <div className="sale-form-grid">
         <div className="sale-form-fields">
-          <label className="field">
-            Producto *
-            <select value={productId} onChange={(e) => pickProduct(e.target.value)}>
-              <option value="">Elige un producto…</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {formatPrice(p.price)} · {p.stock ? `${p.stock} en stock` : 'sin stock'}
-                </option>
-              ))}
-            </select>
-            {errors.productId && <span className="field-error">{errors.productId}</span>}
-          </label>
 
           {product && product.colors.length > 1 && (
             <div className="field">
