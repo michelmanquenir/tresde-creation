@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useProducts } from '../context/ProductsContext'
 import Icon from '../components/Icon'
 import SaleForm from './SaleForm'
+import { savedNotice } from '../utils/salesStats'
 
 const dateTimeFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -60,9 +61,9 @@ export default function SellerSales() {
     [visibleProducts],
   )
 
-  const onSaved = (sale: Sale) => {
-    setNotice(`Venta registrada: ${sale.quantity} × ${sale.productName} por ${formatPrice(revenue(sale))}.`)
-    setSales((prev) => [sale, ...(prev ?? [])])
+  const onSaved = (saved: Sale[]) => {
+    setNotice(savedNotice(saved))
+    setSales((prev) => [...saved, ...(prev ?? [])])
     setFormKey((k) => k + 1) // formulario limpio para la siguiente venta
     if (presetProduct) setParams({}, { replace: true })
     reloadStore() // actualiza el stock que se muestra

@@ -22,6 +22,7 @@ import {
   topProducts,
   totals,
   type PeriodKey,
+  savedNotice,
 } from '../utils/salesStats'
 import Icon from '../components/Icon'
 import SaleForm from './SaleForm'
@@ -109,12 +110,14 @@ export default function AdminSales() {
     if (presetProduct || params.has('nueva')) setParams({}, { replace: true })
   }
 
-  const onSaved = (sale: Sale) => {
+  const onSaved = (saved: Sale[]) => {
     closeForm()
-    setNotice(`Venta registrada: ${sale.quantity} × ${sale.productName} por ${formatPrice(saleRevenue(sale))}.`)
-    const soldAt = new Date(sale.soldAt)
-    const inRange = (!range.from || soldAt >= range.from) && (!range.to || soldAt < range.to)
-    if (inRange) setSales((prev) => [sale, ...(prev ?? [])].sort((a, b) => b.soldAt.localeCompare(a.soldAt)))
+    setNotice(savedNotice(saved))
+    const inRange = saved.filter((sale) => {
+      const soldAt = new Date(sale.soldAt)
+      return (!range.from || soldAt >= range.from) && (!range.to || soldAt < range.to)
+    })
+    if (inRange.length) setSales((prev) => [...inRange, ...(prev ?? [])].sort((a, b) => b.soldAt.localeCompare(a.soldAt)))
     loadProducts()
     reloadStore()
   }

@@ -51,6 +51,10 @@ export type SaleInput = {
   soldBy?: string // por defecto, quien registra (el vendedor siempre se registra a sí mismo)
 }
 
+export type SaleBatchItem = { productId: string; color?: string; quantity: number; unitPrice?: number }
+
+export type SaleBatchInput = Omit<SaleInput, 'productId' | 'color' | 'quantity' | 'unitPrice'> & { items: SaleBatchItem[] }
+
 export const CHANNELS = ['Tienda web', 'WhatsApp', 'Instagram', 'Presencial', 'Feria', 'Otro'] as const
 
 export const salesApi = {
@@ -64,5 +68,7 @@ export const salesApi = {
   /** Solo administradores y trabajadores. */
   sellers: () => api<SaleSeller[]>('/api/admin/sales/sellers', { auth: true }),
   create: (input: SaleInput) => api<Sale>('/api/admin/sales', { method: 'POST', body: input, auth: true }),
+  /** Venta con varios productos: se guardan todas las líneas o ninguna. Errores por línea: "items[i].campo". */
+  createBatch: (input: SaleBatchInput) => api<Sale[]>('/api/admin/sales/batch', { method: 'POST', body: input, auth: true }),
   remove: (id: number) => api<void>(`/api/admin/sales/${id}`, { method: 'DELETE', auth: true }),
 }

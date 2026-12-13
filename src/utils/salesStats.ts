@@ -7,6 +7,7 @@
 //   ganancia = ingreso − costo − máquina   (solo de las ventas con costo conocido)
 
 import type { Sale } from '../api/sales'
+import { formatPrice } from '../data/catalog'
 
 export type PeriodKey = 'week' | 'lastWeek' | 'month' | 'lastMonth' | 'days30' | 'year' | 'all'
 
@@ -209,4 +210,12 @@ export function byChannel(sales: Sale[]): { channel: string; revenue: number; co
     map.set(channel, r)
   }
   return [...map.values()].sort((a, b) => b.revenue - a.revenue)
+}
+
+/** Aviso tras registrar una venta (de uno o varios productos). */
+export function savedNotice(saved: Sale[]): string {
+  const total = saved.reduce((acc, s) => acc + saleRevenue(s), 0)
+  if (saved.length === 1) return `Venta registrada: ${saved[0].quantity} × ${saved[0].productName} por ${formatPrice(total)}.`
+  const units = saved.reduce((acc, s) => acc + s.quantity, 0)
+  return `Venta registrada: ${saved.length} productos (${units} unidades) por ${formatPrice(total)}.`
 }
