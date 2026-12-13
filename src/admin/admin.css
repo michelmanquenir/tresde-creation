@@ -155,7 +155,7 @@
 
 .admin-topbar { display: none; }
 .admin-backdrop { display: none; }
-.admin-main { margin-left: var(--sidebar-w); padding: 32px 32px 64px; max-width: calc(1240px + var(--sidebar-w)); }
+.admin-main { margin-left: var(--sidebar-w); padding: 32px 32px 64px; max-width: calc(1680px + var(--sidebar-w)); }
 
 /* ───────── Inicio del panel ───────── */
 .dash-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
@@ -478,7 +478,7 @@
 
 /* ───────── Entregas: buscador de productos con fotos ───────── */
 .dpick { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
-.dpick-browse, .dpick-detail { display: grid; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.dpick-browse, .dpick-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
 .dpick-detail { position: sticky; top: 16px; }
 .dpick-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .dpick-search { margin: 0; max-width: none; height: 42px; }
@@ -646,3 +646,12 @@
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 900px) { .sale-form .dpick { grid-template-columns: 1fr; } .sale-form .dpick-detail { position: static; } }
 @media (max-width: 560px) { .spick-grid { grid-template-columns: repeat(2, 1fr); max-height: 380px; } }
+/* En la venta el detalle (carrito) tiene más espacio para cantidad y precio */
+.sale-form .dpick { grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr); }
+.sale-form .sale-form-grid { grid-template-columns: minmax(0, 1fr) 320px; }
+@media (max-width: 1100px) { .sale-form .dpick { grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); } .sale-form .sale-form-grid { grid-template-columns: minmax(0, 1fr) 280px; } }
+@media (max-width: 900px) { .sale-form .dpick, .sale-form .sale-form-grid { grid-template-columns: minmax(0, 1fr); } .sale-form .dpick-detail { position: static; } }
+/* El formulario no debe ensancharse por filas que no se parten (categorías, chips) */
+.sale-form { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1100px) { .sale-form .sale-form-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .sale-form .dpick-browse { order: -1; } }

@@ -369,7 +369,7 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
             {saving
               ? 'Guardando…'
               : lines.length > 1
-                ? `Registrar venta (${lines.length} productos)`
+                ? `Registrar venta · ${lines.length} productos`
                 : 'Registrar venta'}
           </button>
         </aside>
