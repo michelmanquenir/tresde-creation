@@ -655,3 +655,43 @@
 .sale-form { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1100px) { .sale-form .sale-form-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .sale-form .dpick-browse { order: -1; } }
+
+/* ───────── Diseñador de llaveros 3D ───────── */
+.kc-drop { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 56px 24px; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; transition: border-color .15s, background .15s; }
+.kc-drop:hover, .kc-drop.is-drag { border-color: var(--accent); background: var(--accent-soft); }
+.kc-drop .muted { max-width: 520px; }
+.kc-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; align-items: start; }
+.kc-controls { display: grid; gap: 16px; min-width: 0; }
+.kc-controls .legend, .kc-preview .legend { margin: 0; }
+.kc-preview { display: grid; gap: 16px; position: sticky; top: 16px; min-width: 0; }
+.kc-preview-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.kc-viewer { height: 440px; border-radius: var(--radius-sm); overflow: hidden; background: radial-gradient(circle at 50% 35%, #ffffff, #dfe3ea); cursor: grab; touch-action: none; }
+.kc-viewer:active { cursor: grabbing; }
+.kc-viewer canvas { display: block; }
+.kc-source { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kc-source img, .kc-source canvas { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: var(--radius-sm); border: 1px solid var(--line); image-rendering: pixelated;
+  background: repeating-conic-gradient(#e9ecf1 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.kc-source img { image-rendering: auto; }
+.kc-num-row { display: flex; align-items: center; gap: 10px; }
+.kc-num-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+.kc-num-input { display: inline-flex; align-items: center; gap: 4px; font-size: .85rem; color: var(--ink-2); white-space: nowrap; }
+.field .kc-num-input input { width: 68px; padding: 6px 8px; text-align: right; }
+.kc-help { margin: -4px 0 0; }
+.kc-layers { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kc-layer { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(150px, 1fr); gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
+.kc-layer.is-off { opacity: .55; }
+.kc-layer-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.kc-layer-info { display: grid; min-width: 0; }
+.kc-swatch { display: inline-block; width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(0, 0, 0, .15); flex-shrink: 0; }
+.kc-swatch.sm { width: 16px; height: 16px; border-radius: 5px; vertical-align: -3px; margin-left: 4px; }
+.kc-filament input[type="color"] { width: 38px; height: 32px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.kc-height { display: flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+.kc-height input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.kc-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: .88rem; }
+.kc-parts li { display: flex; align-items: center; gap: 8px; }
+.kc-parts li span:nth-child(2) { flex: 1; }
+.kc-changes summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.kc-changes ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 4px; font-size: .88rem; }
+@media (max-width: 1100px) { .kc-layout { grid-template-columns: minmax(0, 1fr); } .kc-preview { position: static; order: -1; } .kc-viewer { height: 360px; } }
+@media (max-width: 560px) { .kc-layer { grid-template-columns: auto minmax(0, 1fr) auto; } .kc-height { grid-column: 1 / -1; } }
+.kc-size { white-space: nowrap; }
