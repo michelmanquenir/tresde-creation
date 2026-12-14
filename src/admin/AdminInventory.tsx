@@ -6,6 +6,8 @@ import { salesApi, type Sale } from '../api/sales'
 import { deliveriesApi } from '../api/deliveries'
 import { useCostSettings } from '../api/settings'
 import { useCategories } from '../context/CategoriesContext'
+import { useAuth } from '../context/AuthContext'
+import { useProducts } from '../context/ProductsContext'
 import { computeCost, formatCost, type CostSettings } from '../utils/pricing'
 import {
   PERIODS,
@@ -127,6 +129,15 @@ export default function AdminInventory() {
   const [stockFilter, setStockFilter] = useState<StockFilter>('')
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'stockValue', desc: true })
 
+  // Ajuste manual de stock (solo administrador): draft guarda la cantidad nueva escrita por producto.
+  const { session } = useAuth()
+  const isAdmin = session?.role === 'ADMIN'
+  const { reload: reloadStore } = useProducts()
+  const [adjusting, setAdjusting] = useState(false)
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [savingStock, setSavingStock] = useState(false)
+  const [notice, setNotice] = useState('')
+
   const range = useMemo(
     () => (period === 'custom' ? customRange(customFrom, customTo) : periodRange(period)),
     [period, customFrom, customTo],
@@ -211,6 +222,65 @@ export default function AdminInventory() {
   const onSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== 'name' }))
 
+  // Cambios válidos del ajuste: solo productos cuya cantidad escrita difiere de la actual
+  const changes = useMemo(() => {
+    if (!adjusting || !products) return []
+    return products.flatMap((p) => {
+      const raw = draft[p.id]
+      if (raw === undefined || raw.trim() === '') return []
+      const n = Number(raw)
+      if (!Number.isInteger(n) || n < 0 || n > 100000) return []
+      return n === (p.stock ?? 0) ? [] : [{ productId: p.id, name: p.name, from: p.stock ?? 0, stock: n }]
+    })
+  }, [adjusting, products, draft])
+  const invalidDraft = useMemo(
+    () => Object.values(draft).some((raw) => raw.trim() !== '' && !(Number.isInteger(Number(raw)) && Number(raw) >= 0 && Number(raw) <= 100000)),
+    [draft],
+  )
+
+  const startAdjust = () => {
+    setDraft({})
+    setNotice('')
+    setAdjusting(true)
+  }
+  const cancelAdjust = () => {
+    if (changes.length && !confirm('¿Descartar los cambios de stock sin guardar?')) return
+    setAdjusting(false)
+    setDraft({})
+  }
+  /** Reinicio: deja en 0 los productos que se están viendo (respeta búsqueda y filtros). */
+  const zeroVisible = () =>
+    setDraft((d) => {
+      const next = { ...d }
+      list.forEach((r) => r.product && (next[r.id] = '0'))
+      return next
+    })
+
+  const saveAdjust = async () => {
+    if (!changes.length || invalidDraft) return
+    const before = changes.reduce((a, c) => a + c.from, 0)
+    const after = changes.reduce((a, c) => a + c.stock, 0)
+    const preview = changes.slice(0, 8).map((c) => `• ${c.name}: ${c.from} → ${c.stock}`).join('\n')
+    const more = changes.length > 8 ? `\n…y ${changes.length - 8} más` : ''
+    const pending = t.incoming ? `\n\nOjo: hay ${t.incoming} unidades en entregas pendientes; si las aceptas después, se sumarán a estas cantidades.` : ''
+    if (!confirm(`¿Ajustar el stock de ${changes.length} ${changes.length === 1 ? 'producto' : 'productos'}? (${before} → ${after} unidades)\n\n${preview}${more}${pending}\n\nNo modifica ventas ni entregas ya registradas.`)) return
+    setSavingStock(true)
+    setError('')
+    try {
+      const updated = await adminApi.adjustStock(changes.map(({ productId, stock }) => ({ productId, stock })))
+      const byId = new Map(updated.map((p) => [p.id, p]))
+      setProducts((list) => list && list.map((p) => byId.get(p.id) ?? p))
+      setAdjusting(false)
+      setDraft({})
+      setNotice(`Stock actualizado en ${updated.length} ${updated.length === 1 ? 'producto' : 'productos'}.`)
+      reloadStore()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo ajustar el stock.')
+    } finally {
+      setSavingStock(false)
+    }
+  }
+
   const onExport = () => {
     const head = ['Producto', 'Categoría', 'Precio', 'Stock', 'Por recibir', 'Valor venta stock', 'Materia prima unitaria', 'Materia prima stock', 'Ganancia esperada stock', 'Vendidas', 'Ingresos', 'Materia prima vendida', 'Ganancia']
     const n = (v: number | null) => (v === null ? '' : String(Math.round(v)))
@@ -241,6 +311,11 @@ export default function AdminInventory() {
           <p className="muted">Lo que tienes en stock, cuánto vale y cómo se vendió cada producto.</p>
         </div>
         <div className="admin-toolbar-actions">
+          {isAdmin && !adjusting && (
+            <button className="btn btn-ghost btn-sm" onClick={startAdjust} disabled={!products?.length}>
+              <Icon name="edit" size={16} /> Ajustar stock
+            </button>
+          )}
           <button className="btn btn-ghost btn-sm" onClick={onExport} disabled={!list.length}>
             <Icon name="download" size={16} /> Exportar CSV
           </button>
@@ -251,6 +326,29 @@ export default function AdminInventory() {
       </div>
 
       {error && <div className="alert">{error}</div>}
+      {notice && <div className="alert alert-ok" role="status">{notice}</div>}
+
+      {adjusting && (
+        <div className="inv-adjust" role="region" aria-label="Ajuste de stock">
+          <div>
+            <strong>Ajuste de stock</strong>
+            <p className="muted small">
+              Escribe la cantidad real de cada producto en la columna Stock. Para reiniciar la mercadería usa «Poner en 0» y luego
+              anota lo que tienes. Solo cambia el stock: las ventas y entregas registradas no se tocan.
+            </p>
+          </div>
+          <div className="inv-adjust-actions">
+            <button className="btn btn-ghost btn-sm" onClick={zeroVisible} disabled={savingStock}>
+              Poner en 0 {t.products === (products?.length ?? 0) ? 'todos' : `los ${t.products} filtrados`}
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={cancelAdjust} disabled={savingStock}>Cancelar</button>
+            <button className="btn btn-primary btn-sm" onClick={saveAdjust} disabled={savingStock || !changes.length || invalidDraft}>
+              {savingStock ? 'Guardando…' : `Guardar${changes.length ? ` (${changes.length})` : ''}`}
+            </button>
+          </div>
+          {invalidDraft && <p className="inv-adjust-error small">Hay cantidades no válidas: usa números enteros desde 0.</p>}
+        </div>
+      )}
 
       <h2 className="inv-section-title">En bodega ahora</h2>
       <div className="admin-stats inv-stats">
@@ -397,7 +495,26 @@ export default function AdminInventory() {
                       </div>
                     </td>
                     <td className="num">
-                      {r.product ? (
+                      {r.product && adjusting ? (
+                        <label className={`inv-stock-input ${draft[r.id] !== undefined && draft[r.id].trim() !== '' && Number(draft[r.id]) !== r.stock ? 'is-changed' : ''}`}>
+                          <span className="sr-only">Stock nuevo de {r.name}</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={100000}
+                            step={1}
+                            placeholder={String(r.stock)}
+                            value={draft[r.id] ?? ''}
+                            onChange={(e) => setDraft((d) => ({ ...d, [r.id]: e.target.value }))}
+                            onFocus={(e) => e.target.select()}
+                            disabled={savingStock}
+                          />
+                          {draft[r.id] !== undefined && draft[r.id].trim() !== '' && Number(draft[r.id]) !== r.stock && (
+                            <span className="inv-stock-was">antes {r.stock}</span>
+                          )}
+                        </label>
+                      ) : r.product ? (
                         <Link to={`/admin/entregas?producto=${encodeURIComponent(r.id)}`} className={`stock-view ${tone}`} title="Entregar unidades">
                           <strong>{r.stock}</strong> u.
                         </Link>

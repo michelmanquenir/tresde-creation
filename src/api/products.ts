@@ -39,6 +39,9 @@ export const adminApi = {
       auth: true,
     }),
   remove: (id: string) => api<void>(`/api/admin/products/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true }),
+  /** Solo administrador: fija el stock exacto de cada producto (reinicio o corrección de mercadería). */
+  adjustStock: (items: { productId: string; stock: number }[]) =>
+    api<Product[]>('/api/admin/products/stock-adjust', { method: 'POST', body: { items }, auth: true }),
   importAll: (products: unknown[]) =>
     api<Product[]>('/api/admin/products/import', { method: 'POST', body: products, auth: true }),
   uploadImage: (image: Blob, filename = 'foto.jpg') => {

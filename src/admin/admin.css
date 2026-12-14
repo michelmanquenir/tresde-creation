@@ -718,3 +718,15 @@
   .kc-tone .kc-arrow { display: none; }
   .kc-tone .kc-assign { grid-column: 1 / -1; }
 }
+
+/* Inventario · ajuste manual de stock (solo administrador) */
+.inv-adjust { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 0 0 18px; padding: 14px 16px; border: 1px solid #f0c27a; background: #fff8ec; border-radius: var(--radius); }
+.inv-adjust > div:first-child { flex: 1 1 320px; }
+.inv-adjust p { margin: 4px 0 0; }
+.inv-adjust-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.inv-adjust-error { flex-basis: 100%; margin: 0; color: #c0392b; font-weight: 600; }
+.inv-stock-input { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.inv-stock-input input { width: 84px; padding: 6px 8px; text-align: right; font: inherit; font-weight: 700; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.inv-stock-input input::placeholder { color: var(--ink-2); font-weight: 400; }
+.inv-stock-input.is-changed input { border-color: #a86400; background: #fff8ec; }
+.inv-stock-was { font-size: .72rem; color: var(--ink-2); }
