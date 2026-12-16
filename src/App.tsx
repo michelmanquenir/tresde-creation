@@ -25,6 +25,7 @@ const AdminInventory = lazy(() => import('./admin/AdminInventory'))
 const AdminQr = lazy(() => import('./admin/AdminQr'))
 const AdminKeychain = lazy(() => import('./admin/AdminKeychain'))
 const SellerSales = lazy(() => import('./admin/SellerSales'))
+const NewSale = lazy(() => import('./admin/NewSale'))
 const SellerProducts = lazy(() => import('./admin/SellerProducts'))
 import { isSeller } from './auth/authService'
 import { PANEL_LOGIN_PATH } from './auth/panelAccess'
@@ -53,6 +54,13 @@ function KeyedById({ children }: { children: (id?: string) => ReactNode }) {
 // El vendedor ve su propia pantalla de ventas (sin costos, ganancias ni ventas de otros)
 function SalesPage() {
   const { session } = useAuth()
+  const { search } = useLocation()
+  // Enlaces antiguos (?producto= / ?nueva=1) abren la pantalla de venta
+  const params = new URLSearchParams(search)
+  if (params.has('producto') || params.has('nueva')) {
+    const id = params.get('producto')
+    return <Navigate to={`/admin/ventas/nueva${id ? `?producto=${encodeURIComponent(id)}` : ''}`} replace />
+  }
   return isSeller(session?.role) ? <SellerSales /> : <AdminSales />
 }
 
@@ -116,6 +124,7 @@ export default function App() {
                 element={<KeyedById>{(id) => <AdminProductForm key={id} />}</KeyedById>}
               />
               <Route path="ventas" element={<SalesPage />} />
+              <Route path="ventas/nueva" element={<NewSale />} />
               <Route path="entregas" element={<AdminDeliveries />} />
               <Route path="inventario" element={<AdminInventory />} />
               <Route path="accesorios" element={<AdminAccessories />} />

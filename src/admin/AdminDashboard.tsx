@@ -57,7 +57,7 @@ export default function AdminDashboard() {
           <strong>Gestionar productos</strong>
           <span className="muted small">Edita precios, fotos y visibilidad.</span>
         </Link>
-        <Link to="/admin/ventas?nueva=1" className="dash-action">
+        <Link to="/admin/ventas/nueva" className="dash-action">
           <span className="dash-action-icon"><Icon name="receipt" /></span>
           <strong>Registrar venta</strong>
           <span className="muted small">Anota una venta y descuenta el stock.</span>

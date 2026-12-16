@@ -88,7 +88,7 @@ export default function SellerProducts() {
               </span>
               <span role="cell" className="right">
                 {p.stock > 0 ? (
-                  <Link to={`/admin/ventas?producto=${encodeURIComponent(p.id)}`} className="btn btn-primary btn-sm">
+                  <Link to={`/admin/ventas/nueva?producto=${encodeURIComponent(p.id)}`} className="btn btn-primary btn-sm">
                     <Icon name="cart" size={16} /> Vender
                   </Link>
                 ) : (

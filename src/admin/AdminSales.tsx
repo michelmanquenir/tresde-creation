@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { formatPrice, type Product } from '../data/catalog'
-import { adminApi } from '../api/products'
+import { Link } from 'react-router-dom'
+import { formatPrice } from '../data/catalog'
 import { paymentLabel, salesApi, type Sale, type SaleSeller } from '../api/sales'
-import { useCostSettings } from '../api/settings'
 import { useProducts } from '../context/ProductsContext'
 import { formatCost } from '../utils/pricing'
 import {
@@ -22,29 +20,21 @@ import {
   topProducts,
   totals,
   type PeriodKey,
-  savedNotice,
 } from '../utils/salesStats'
 import Icon from '../components/Icon'
-import SaleForm from './SaleForm'
 
 const dateFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 const compact = (n: number) =>
   n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1).replace('.0', '')} M` : n >= 1000 ? `$${Math.round(n / 1000)} mil` : formatPrice(n)
 
 export default function AdminSales() {
-  const [params, setParams] = useSearchParams()
-  const presetProduct = params.get('producto') ?? undefined
   // 'custom' = rango elegido con el calendario (desde / hasta, ambos días incluidos)
   const [period, setPeriod] = useState<PeriodKey | 'custom'>('week')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [sales, setSales] = useState<Sale[] | null>(null)
-  const [products, setProducts] = useState<Product[] | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [formOpen, setFormOpen] = useState(!!presetProduct || params.has('nueva'))
   const [busyId, setBusyId] = useState<number | null>(null)
-  const settings = useCostSettings()
   const { reload: reloadStore } = useProducts()
   const [sellers, setSellers] = useState<SaleSeller[]>([])
   const [sellerFilter, setSellerFilter] = useState('') // '' = todos
@@ -78,11 +68,6 @@ export default function AdminSales() {
     }
   }, [range])
 
-  const loadProducts = () => adminApi.list().then(setProducts).catch(() => setProducts((p) => p ?? []))
-  useEffect(() => {
-    loadProducts()
-  }, [])
-
   const pendingOnly = period !== 'custom' && !!PENDING_ONLY[period]
   // En la semana en curso las ventas ya cuadradas no cuentan: al cerrar la semana todo vuelve a 0.
   const periodList = useMemo(() => (sales ?? []).filter((s) => !pendingOnly || !s.closingId), [sales, pendingOnly])
@@ -105,37 +90,16 @@ export default function AdminSales() {
   const channels = byChannel(list)
   const labelEvery = Math.max(1, Math.ceil(chart.items.length / 10))
 
-  const closeForm = () => {
-    setFormOpen(false)
-    if (presetProduct || params.has('nueva')) setParams({}, { replace: true })
-  }
-
-  const onSaved = (saved: Sale[]) => {
-    closeForm()
-    setNotice(savedNotice(saved))
-    const inRange = saved.filter((sale) => {
-      const soldAt = new Date(sale.soldAt)
-      return (!range.from || soldAt >= range.from) && (!range.to || soldAt < range.to)
-    })
-    if (inRange.length) setSales((prev) => [...inRange, ...(prev ?? [])].sort((a, b) => b.soldAt.localeCompare(a.soldAt)))
-    loadProducts()
-    reloadStore()
-  }
-
   const onDelete = async (s: Sale) => {
     const msg = s.stockDiscounted
       ? `¿Anular la venta de ${s.quantity} × "${s.productName}"? Se devolverán ${s.quantity} unidades al stock.`
       : `¿Anular la venta de ${s.quantity} × "${s.productName}"?`
     if (!confirm(msg)) return
     setBusyId(s.id)
-    setNotice('')
     try {
       await salesApi.remove(s.id)
       setSales((prev) => (prev ?? []).filter((x) => x.id !== s.id))
-      if (s.stockDiscounted) {
-        loadProducts()
-        reloadStore()
-      }
+      if (s.stockDiscounted) reloadStore()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo anular la venta.')
     } finally {
@@ -184,30 +148,14 @@ export default function AdminSales() {
       <div className="admin-title">
         <div>
           <h1>Ventas</h1>
-          <p className="muted">Registra cada venta y mira cuánto vendes y ganas.</p>
+          <p className="muted">Cuánto vendes y ganas, y el historial de ventas.</p>
         </div>
-        {!formOpen && (
-          <button className="btn btn-primary" onClick={() => (setFormOpen(true), setNotice(''))}>
-            <Icon name="plus" size={18} /> Registrar venta
-          </button>
-        )}
+        <Link to="/admin/ventas/nueva" className="btn btn-primary">
+          <Icon name="plus" size={18} /> Nueva venta
+        </Link>
       </div>
 
-      {notice && <div className="alert alert-ok">{notice}</div>}
       {error && <div className="alert">{error}</div>}
-
-      {formOpen && !products && <p className="muted small">Cargando productos…</p>}
-      {formOpen && products && (
-        <SaleForm
-          key={presetProduct ?? 'nueva'}
-          products={products}
-          settings={settings}
-          sellers={sellers}
-          initialProductId={presetProduct}
-          onSaved={onSaved}
-          onCancel={closeForm}
-        />
-      )}
 
       <div className="chips sales-periods" role="group" aria-label="Período">
         {PERIODS.map((p) => (

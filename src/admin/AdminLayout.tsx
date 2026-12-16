@@ -12,8 +12,8 @@ import './admin.css'
 // Menú del panel. "Productos" queda activo también al editar un producto.
 // adminOnly: solo lo ve el administrador (los trabajadores no).
 // seller: lo ve también el vendedor (que solo ve estas opciones).
-const SELLER_HOME = '/admin/ventas'
-const SELLER_PATHS = ['/admin/ventas', '/admin/productos']
+const SELLER_HOME = '/admin/ventas/nueva'
+const SELLER_PATHS = ['/admin/ventas/nueva', '/admin/ventas', '/admin/productos']
 const MENU = [
   { to: '/admin', label: 'Inicio', icon: 'home', isActive: (p: string) => p === '/admin' },
   {
@@ -24,6 +24,7 @@ const MENU = [
     seller: true,
   },
   { to: '/admin/productos/nuevo', label: 'Nuevo producto', icon: 'plus', isActive: (p: string) => p === '/admin/productos/nuevo' },
+  { to: '/admin/ventas/nueva', label: 'Nueva venta', icon: 'cart', isActive: (p: string) => p === '/admin/ventas/nueva', seller: true },
   { to: '/admin/ventas', label: 'Ventas', icon: 'chart', isActive: (p: string) => p === '/admin/ventas', seller: true },
   { to: '/admin/inventario', label: 'Inventario', icon: 'box', isActive: (p: string) => p === '/admin/inventario' },
   { to: '/admin/entregas', label: 'Entregas', icon: 'truck', isActive: (p: string) => p === '/admin/entregas' },

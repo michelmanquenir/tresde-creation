@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { formatPrice } from '../data/catalog'
 import { PAYMENT_METHODS, paymentLabel, salesApi, type Sale } from '../api/sales'
 import { useAuth } from '../context/AuthContext'
-import { useProducts } from '../context/ProductsContext'
 import Icon from '../components/Icon'
-import SaleForm from './SaleForm'
-import { savedNotice } from '../utils/salesStats'
 
 const dateTimeFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -31,16 +28,9 @@ const revenue = (s: Sale) => s.quantity * s.unitPrice
 // Ventas del vendedor: registra ventas a precio de catálogo o mayor y ve solo las suyas (sin costos ni ganancias)
 export default function SellerSales() {
   const { session } = useAuth()
-  const { visibleProducts, status, reload: reloadStore } = useProducts()
-  // ?producto=id: viene del botón "Vender" de Productos
-  const [params, setParams] = useSearchParams()
-  const presetProduct = params.get('producto') ?? undefined
   const [period, setPeriod] = useState<Period>('today')
   const [sales, setSales] = useState<Sale[] | null>(null)
-  const [formOpen, setFormOpen] = useState(true)
-  const [formKey, setFormKey] = useState(0)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
 
   const from = useMemo(() => startOf(period), [period])
 
@@ -56,24 +46,6 @@ export default function SellerSales() {
     }
   }, [from])
 
-  const products = useMemo(
-    () => [...visibleProducts].sort((a, b) => a.name.localeCompare(b.name, 'es')),
-    [visibleProducts],
-  )
-
-  const onSaved = (saved: Sale[]) => {
-    setNotice(savedNotice(saved))
-    setSales((prev) => [...saved, ...(prev ?? [])])
-    setFormKey((k) => k + 1) // formulario limpio para la siguiente venta
-    if (presetProduct) setParams({}, { replace: true })
-    reloadStore() // actualiza el stock que se muestra
-  }
-
-  // Si se pide otro producto desde "Vender", el formulario se abre con ese producto
-  useEffect(() => {
-    if (presetProduct) setFormOpen(true)
-  }, [presetProduct])
-
   const list = sales ?? []
   const total = list.reduce((sum, s) => sum + revenue(s), 0)
   const units = list.reduce((sum, s) => sum + s.quantity, 0)
@@ -83,35 +55,14 @@ export default function SellerSales() {
       <div className="admin-title">
         <div>
           <h1>Mis ventas</h1>
-          <p className="muted">Hola, {session?.name}. Registra cada venta para que se descuente del stock.</p>
+          <p className="muted">Hola, {session?.name}. Aquí ves tus ventas y lo que juntaste con cada método de pago.</p>
         </div>
-        {!formOpen && (
-          <button className="btn btn-primary" onClick={() => (setFormOpen(true), setNotice(''))}>
-            <Icon name="plus" size={18} /> Registrar venta
-          </button>
-        )}
+        <Link to="/admin/ventas/nueva" className="btn btn-primary">
+          <Icon name="plus" size={18} /> Nueva venta
+        </Link>
       </div>
 
-      {notice && <div className="alert alert-ok">{notice}</div>}
       {error && <div className="alert">{error}</div>}
-
-      {formOpen &&
-        (status === 'loading' ? (
-          <p className="muted small">Cargando productos…</p>
-        ) : (
-          <SaleForm
-            key={`${formKey}-${presetProduct ?? ''}`}
-            seller
-            products={products}
-            settings={null}
-            initialProductId={presetProduct}
-            onSaved={onSaved}
-            onCancel={() => {
-              setFormOpen(false)
-              if (presetProduct) setParams({}, { replace: true })
-            }}
-          />
-        ))}
 
       <div className="chips sales-periods" role="group" aria-label="Período">
         {PERIODS.map((p) => (

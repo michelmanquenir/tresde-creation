@@ -7,13 +7,6 @@ import ProductImage from '../components/ProductImage'
 // Grilla para agregar productos a la venta (como un carrito): buscador, categorías y tarjetas
 // con foto, precio y stock. Tocar una tarjeta agrega el producto (o suma una unidad si ya está).
 
-type Sort = 'name' | 'priceAsc' | 'priceDesc' | 'stock'
-const SORTS: { key: Sort; label: string }[] = [
-  { key: 'name', label: 'Nombre A-Z' },
-  { key: 'stock', label: 'Más stock' },
-  { key: 'priceAsc', label: 'Precio menor' },
-  { key: 'priceDesc', label: 'Precio mayor' },
-]
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -29,7 +22,6 @@ export default function SaleProductPicker({ products, inCart, onAdd }: Props) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [onlyStock, setOnlyStock] = useState(true)
-  const [sort, setSort] = useState<Sort>('name')
   const search = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -49,13 +41,8 @@ export default function SaleProductPicker({ products, inCart, onAdd }: Props) {
       const text = normalize(`${p.name} ${getCategory(p.category)?.name ?? ''} ${p.material}`)
       return words.every((w) => text.includes(w))
     })
-    return list.sort((a, b) => {
-      if (sort === 'stock') return (b.stock ?? 0) - (a.stock ?? 0) || a.name.localeCompare(b.name, 'es')
-      if (sort === 'priceAsc') return a.price - b.price
-      if (sort === 'priceDesc') return b.price - a.price
-      return a.name.localeCompare(b.name, 'es')
-    })
-  }, [products, query, category, onlyStock, sort, getCategory])
+    return list.sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  }, [products, query, category, onlyStock, getCategory])
 
   const left = (p: Product) => (p.stock ?? 0) - (inCart.get(p.id) ?? 0)
   const outOfStockHidden = onlyStock ? products.filter((p) => !p.stock).length : 0
@@ -82,7 +69,7 @@ export default function SaleProductPicker({ products, inCart, onAdd }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onSearchKey}
-            placeholder="Buscar por nombre, categoría o material…"
+            placeholder="Buscar producto…"
             aria-label="Buscar producto"
           />
           {query && (
@@ -91,9 +78,6 @@ export default function SaleProductPicker({ products, inCart, onAdd }: Props) {
             </button>
           )}
         </div>
-        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Ordenar">
-          {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-        </select>
       </div>
 
       <div className="spick-filters">
@@ -121,7 +105,7 @@ export default function SaleProductPicker({ products, inCart, onAdd }: Props) {
       </div>
 
       <p className="muted small dpick-count">
-        {results.length} {results.length === 1 ? 'producto' : 'productos'} · toca uno para agregarlo
+        {results.length} {results.length === 1 ? 'producto' : 'productos'}
         {outOfStockHidden > 0 && ` · ${outOfStockHidden} sin stock ocultos`}
         {query && results.filter((p) => left(p) > 0).length === 1 && ' · Enter para agregarlo'}
       </p>
