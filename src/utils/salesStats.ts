@@ -133,7 +133,8 @@ export function totals(sales: Sale[]): SalesTotals {
       } else legacyCost += c
     }
   }
-  return { count: sales.length, units, revenue, reserve, profit, cost, filament, accessories, legacyCost, withoutCost, avgTicket: sales.length ? revenue / sales.length : 0 }
+  const count = countOrders(sales) // una venta con varios productos cuenta como una
+  return { count, units, revenue, reserve, profit, cost, filament, accessories, legacyCost, withoutCost, avgTicket: count ? revenue / count : 0 }
 }
 
 export type Bucket = { key: string; label: string; revenue: number; units: number }
@@ -189,27 +190,65 @@ export function topProducts(sales: Sale[], limit = 6): ProductRank[] {
 /** Ingreso por canal de venta. */
 /** Ingresos y cantidad de ventas agrupados por una clave (método de pago, vendedor…), de mayor a menor. */
 export function groupRevenue(sales: Sale[], keyOf: (s: Sale) => string): { key: string; revenue: number; count: number }[] {
-  const map = new Map<string, { key: string; revenue: number; count: number }>()
+  const map = new Map<string, { key: string; revenue: number; count: number; orders: Set<string> }>()
   for (const s of sales) {
     const key = keyOf(s)
-    const r = map.get(key) ?? { key, revenue: 0, count: 0 }
+    const r = map.get(key) ?? { key, revenue: 0, count: 0, orders: new Set<string>() }
     r.revenue += saleRevenue(s)
-    r.count++
+    r.orders.add(orderKey(s)) // count = ventas (una venta con varios productos cuenta una vez)
+    r.count = r.orders.size
     map.set(key, r)
   }
-  return [...map.values()].sort((a, b) => b.revenue - a.revenue)
+  return [...map.values()].map(({ key, revenue, count }) => ({ key, revenue, count })).sort((a, b) => b.revenue - a.revenue)
 }
 
 export function byChannel(sales: Sale[]): { channel: string; revenue: number; count: number }[] {
-  const map = new Map<string, { channel: string; revenue: number; count: number }>()
+  return groupRevenue(sales, (s) => s.channel ?? 'Sin canal').map(({ key, revenue, count }) => ({ channel: key, revenue, count }))
+}
+
+/** Clave de la venta a la que pertenece una fila (las antiguas o de un solo producto son su propia venta). */
+export const orderKey = (s: Sale) => s.orderId ?? `venta-${s.id}`
+
+/** Cuántas ventas hay (una venta con varios productos cuenta una vez). */
+export const countOrders = (sales: Sale[]) => new Set(sales.map(orderKey)).size
+
+/** Una venta completa: sus productos (filas) y sus totales. */
+export type SaleOrder = {
+  key: string
+  orderId?: string
+  lines: Sale[]
+  first: Sale // fecha, canal, pago, cliente y vendedor son los mismos en todas las líneas
+  units: number
+  revenue: number
+  cost: number | null // null: ningún producto tenía costos
+  profit: number | null
+  withoutCost: number // líneas sin costos (no suman ganancia)
+  closed: boolean // alguna línea ya está en una cuadratura
+}
+
+/** Agrupa las filas por venta, manteniendo el orden de la lista (la más reciente primero). */
+export function groupOrders(sales: Sale[]): SaleOrder[] {
+  const map = new Map<string, SaleOrder>()
   for (const s of sales) {
-    const channel = s.channel ?? 'Sin canal'
-    const r = map.get(channel) ?? { channel, revenue: 0, count: 0 }
-    r.revenue += saleRevenue(s)
-    r.count++
-    map.set(channel, r)
+    const key = orderKey(s)
+    let o = map.get(key)
+    if (!o) {
+      o = { key, orderId: s.orderId, lines: [], first: s, units: 0, revenue: 0, cost: null, profit: null, withoutCost: 0, closed: false }
+      map.set(key, o)
+    }
+    o.lines.push(s)
+    o.units += s.quantity
+    o.revenue += saleRevenue(s)
+    const c = saleCost(s)
+    const p = saleProfit(s)
+    if (c !== null) o.cost = (o.cost ?? 0) + c
+    if (p === null) o.withoutCost++
+    else o.profit = (o.profit ?? 0) + p
+    if (s.closingId) o.closed = true
   }
-  return [...map.values()].sort((a, b) => b.revenue - a.revenue)
+  // Dentro de la venta, los productos en el orden en que se registraron
+  for (const o of map.values()) o.lines.sort((a, b) => a.id - b.id)
+  return [...map.values()]
 }
 
 /** Aviso tras registrar una venta (de uno o varios productos). */

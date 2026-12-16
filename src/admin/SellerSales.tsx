@@ -4,6 +4,7 @@ import { formatPrice } from '../data/catalog'
 import { PAYMENT_METHODS, paymentLabel, salesApi, type Sale } from '../api/sales'
 import { useAuth } from '../context/AuthContext'
 import Icon from '../components/Icon'
+import { countOrders, groupOrders } from '../utils/salesStats'
 
 const dateTimeFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -49,6 +50,8 @@ export default function SellerSales() {
   const list = sales ?? []
   const total = list.reduce((sum, s) => sum + revenue(s), 0)
   const units = list.reduce((sum, s) => sum + s.quantity, 0)
+  const orders = useMemo(() => groupOrders(list), [list])
+  const count = orders.length
 
   return (
     <>
@@ -76,7 +79,7 @@ export default function SellerSales() {
         <div>
           <span>Vendido</span>
           <strong>{sales ? formatPrice(total) : '–'}</strong>
-          <span className="muted small">{list.length} {list.length === 1 ? 'venta' : 'ventas'}</span>
+          <span className="muted small">{count} {count === 1 ? 'venta' : 'ventas'}</span>
         </div>
         <div>
           <span>Unidades</span>
@@ -94,7 +97,7 @@ export default function SellerSales() {
               <div key={m.key}>
                 <span>{m.label}</span>
                 <strong>{formatPrice(of.reduce((sum, s) => sum + revenue(s), 0))}</strong>
-                <span className="muted small">{of.length} {of.length === 1 ? 'venta' : 'ventas'}</span>
+                <span className="muted small">{countOrders(of)} {countOrders(of) === 1 ? 'venta' : 'ventas'}</span>
               </div>
             )
           })}
@@ -112,10 +115,18 @@ export default function SellerSales() {
           </div>
         ) : (
           <ul className="dash-list seller-sales">
-            {list.map((s) => (
-              <li key={s.id}>
+            {orders.map(({ key, first: s, lines, revenue: total }) => (
+              <li key={key}>
                 <span>
-                  {s.color && <span className="swatch sm" style={{ background: s.color }} />} <strong>{s.quantity} ×</strong> {s.productName}
+                  {lines.length === 1 ? (
+                    <>
+                      {s.color && <span className="swatch sm" style={{ background: s.color }} />} <strong>{s.quantity} ×</strong> {s.productName}
+                    </>
+                  ) : (
+                    <>
+                      <strong>{lines.length} productos:</strong> {lines.map((l) => `${l.quantity} × ${l.productName}`).join(', ')}
+                    </>
+                  )}
                   <span className="muted small sales-meta">
                     {[
                       dateTimeFmt.format(new Date(s.soldAt)),
@@ -126,7 +137,7 @@ export default function SellerSales() {
                     ].filter(Boolean).join(' · ')}
                   </span>
                 </span>
-                <strong>{formatPrice(revenue(s))}</strong>
+                <strong>{formatPrice(total)}</strong>
               </li>
             ))}
           </ul>

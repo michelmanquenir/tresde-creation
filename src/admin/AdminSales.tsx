@@ -20,10 +20,13 @@ import {
   topProducts,
   totals,
   type PeriodKey,
+  type SaleOrder,
+  groupOrders,
 } from '../utils/salesStats'
 import Icon from '../components/Icon'
 
 const dateFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
+const timeFmt = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit' })
 const compact = (n: number) =>
   n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1).replace('.0', '')} M` : n >= 1000 ? `$${Math.round(n / 1000)} mil` : formatPrice(n)
 
@@ -34,7 +37,8 @@ export default function AdminSales() {
   const [customTo, setCustomTo] = useState('')
   const [sales, setSales] = useState<Sale[] | null>(null)
   const [error, setError] = useState('')
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const { reload: reloadStore } = useProducts()
   const [sellers, setSellers] = useState<SaleSeller[]>([])
   const [sellerFilter, setSellerFilter] = useState('') // '' = todos
@@ -90,31 +94,57 @@ export default function AdminSales() {
   const channels = byChannel(list)
   const labelEvery = Math.max(1, Math.ceil(chart.items.length / 10))
 
-  const onDelete = async (s: Sale) => {
-    const msg = s.stockDiscounted
-      ? `¿Anular la venta de ${s.quantity} × "${s.productName}"? Se devolverán ${s.quantity} unidades al stock.`
-      : `¿Anular la venta de ${s.quantity} × "${s.productName}"?`
-    if (!confirm(msg)) return
-    setBusyId(s.id)
+  const orders = useMemo(() => groupOrders(list), [list])
+  const toggle = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+
+  const runDelete = async (key: string, action: () => Promise<void>, removed: (x: Sale) => boolean, restock: boolean) => {
+    setBusyKey(key)
     try {
-      await salesApi.remove(s.id)
-      setSales((prev) => (prev ?? []).filter((x) => x.id !== s.id))
-      if (s.stockDiscounted) reloadStore()
+      await action()
+      setSales((prev) => (prev ?? []).filter((x) => !removed(x)))
+      if (restock) reloadStore()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo anular la venta.')
     } finally {
-      setBusyId(null)
+      setBusyKey(null)
     }
   }
 
+  /** Anula la venta completa (todos sus productos) y devuelve el stock. */
+  const onDeleteOrder = (o: SaleOrder) => {
+    const restock = o.lines.some((l) => l.stockDiscounted)
+    const detail = o.lines.map((l) => `• ${l.quantity} × ${l.productName}`).join('\n')
+    const msg = o.lines.length > 1
+      ? `¿Anular la venta completa por ${formatPrice(o.revenue)}?\n\n${detail}${restock ? `\n\nSe devolverán ${o.units} unidades al stock.` : ''}`
+      : `¿Anular la venta de ${o.first.quantity} × "${o.first.productName}"?${restock ? ` Se devolverán ${o.first.quantity} unidades al stock.` : ''}`
+    if (!confirm(msg)) return
+    const ids = new Set(o.lines.map((l) => l.id))
+    const orderId = o.orderId
+    runDelete(o.key, () => (orderId ? salesApi.removeOrder(orderId) : salesApi.remove(o.first.id)), (x) => ids.has(x.id), restock)
+  }
+
+  /** Quita un solo producto de una venta con varios (por ejemplo, si el cliente devolvió uno). */
+  const onDeleteLine = (l: Sale) => {
+    if (!confirm(`¿Quitar ${l.quantity} × "${l.productName}" de esta venta?${l.stockDiscounted ? ` Se devolverán ${l.quantity} unidades al stock.` : ''}`)) return
+    runDelete(`linea-${l.id}`, () => salesApi.remove(l.id), (x) => x.id === l.id, l.stockDiscounted)
+  }
+
   const onExport = () => {
-    const head = ['Fecha', 'Producto', 'Color', 'Cantidad', 'Precio unitario', 'Total', 'Materia prima unitaria', 'Filamento', 'Accesorios', 'Materia prima total', '% máquina', 'Ganancia', 'Canal', 'Método de pago', 'Vendedor', 'Cliente', 'Nota']
+    const head = ['Fecha', 'Hora', 'Venta', 'Producto', 'Color', 'Cantidad', 'Precio unitario', 'Total', 'Materia prima unitaria', 'Filamento', 'Accesorios', 'Materia prima total', '% máquina', 'Ganancia', 'Canal', 'Método de pago', 'Vendedor', 'Cliente', 'Nota']
     const rows = list.map((s) => {
       const profit = saleProfit(s)
       const parts = saleCostParts(s)
       const cost = saleCost(s)
       return [
         new Date(s.soldAt).toLocaleDateString('es-CL'),
+        timeFmt.format(new Date(s.soldAt)),
+        s.orderId ? s.orderId.slice(0, 8) : `#${s.id}`,
         s.productName,
         s.color ?? '',
         s.quantity,
@@ -224,7 +254,7 @@ export default function AdminSales() {
           <span>Ganancia</span>
           <strong className={t.profit < 0 ? 'is-loss' : ''}>{sales ? formatCost(Math.round(t.profit)) : '–'}</strong>
           <span className="muted small">
-            {t.withoutCost ? `${t.withoutCost} ${t.withoutCost === 1 ? 'venta' : 'ventas'} sin costos (no suman)` : t.revenue ? `margen ${Math.round((t.profit / t.revenue) * 100)}%` : 'después de costos y máquina'}
+            {t.withoutCost ? `${t.withoutCost} ${t.withoutCost === 1 ? 'producto vendido' : 'productos vendidos'} sin costos (no suman)` : t.revenue ? `margen ${Math.round((t.profit / t.revenue) * 100)}%` : 'después de costos y máquina'}
           </span>
         </div>
         <div>
@@ -339,66 +369,120 @@ export default function AdminSales() {
               <span role="columnheader">Canal · pago</span>
               <span role="columnheader" />
             </div>
-            {list.map((s) => {
-              const profit = saleProfit(s)
-              const cost = saleCost(s)
-              const parts = saleCostParts(s)
+            {orders.map((o) => {
+              const s = o.first
+              const multi = o.lines.length > 1
+              const open = multi && expanded.has(o.key)
+              const when = new Date(s.soldAt)
               return (
-                <div key={s.id} className="sales-row" role="row">
-                  <span role="cell" className="muted small">{dateFmt.format(new Date(s.soldAt))}</span>
-                  <span role="cell" className="sales-product">
-                    {s.color && <span className="swatch sm" style={{ background: s.color }} />}
-                    <span>
-                      <strong>{s.quantity} × </strong>
-                      {s.productId ? <Link to={`/admin/productos/${s.productId}/editar`}>{s.productName}</Link> : s.productName}
-                      {(s.customer || s.note || s.soldByName) && (
-                        <span className="muted small sales-meta">
-                          {[s.soldByName && `Vendió ${s.soldByName}`, s.customer, s.note].filter(Boolean).join(' · ')}
+                <div key={o.key} className={`sales-order ${open ? 'is-open' : ''}`}>
+                  <div className="sales-row" role="row">
+                    <span role="cell" className="small sales-when">
+                      {dateFmt.format(when)}
+                      <span className="muted sales-meta">{timeFmt.format(when)}</span>
+                    </span>
+                    <span role="cell" className="sales-product">
+                      {multi ? (
+                        <button type="button" className="sales-toggle" onClick={() => toggle(o.key)} aria-expanded={open}>
+                          <Icon name={open ? 'minus' : 'plus'} size={14} />
+                          <span>
+                            <strong>{o.lines.length} productos · {o.units} u.</strong>
+                            <span className="muted small sales-meta sales-names">
+                              {o.lines.map((l) => `${l.quantity} × ${l.productName}`).join(', ')}
+                            </span>
+                          </span>
+                        </button>
+                      ) : (
+                        <>
+                          {s.color && <span className="swatch sm" style={{ background: s.color }} />}
+                          <span>
+                            <strong>{s.quantity} × </strong>
+                            {s.productId ? <Link to={`/admin/productos/${s.productId}/editar`}>{s.productName}</Link> : s.productName}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                    <span role="cell" className="right">
+                      <strong>{formatPrice(o.revenue)}</strong>
+                      {!multi && s.quantity > 1 && <span className="muted small sales-meta">{formatPrice(s.unitPrice)} c/u</span>}
+                    </span>
+                    <span role="cell" className="right">
+                      {o.cost === null ? <span className="muted small">—</span> : <>−{formatCost(Math.round(o.cost))}</>}
+                    </span>
+                    <span role="cell" className={`right ${o.profit !== null && o.profit < 0 ? 'is-loss' : ''}`}>
+                      {o.profit === null ? <span className="muted small">Sin costos</span> : formatCost(Math.round(o.profit))}
+                      {o.profit !== null && o.withoutCost > 0 && (
+                        <span className="muted small sales-meta" title="Algunos productos no tienen costos y no suman ganancia">
+                          {o.withoutCost} sin costos
                         </span>
                       )}
                     </span>
-                  </span>
-                  <span role="cell" className="right">
-                    <strong>{formatPrice(saleRevenue(s))}</strong>
-                    {s.quantity > 1 && <span className="muted small sales-meta">{formatPrice(s.unitPrice)} c/u</span>}
-                  </span>
-                  <span role="cell" className="right">
-                    {cost === null ? (
-                      <span className="muted small">—</span>
-                    ) : (
-                      <>
-                        −{formatCost(Math.round(cost))}
-                        {parts && (
-                          <span className="muted small sales-meta">
-                            filamento {formatCost(Math.round(parts.filament))}{parts.accessories > 0 && ` · acc. ${formatCost(Math.round(parts.accessories))}`}
-                          </span>
-                        )}
-                        {!parts && (
-                          <span className="muted small sales-meta" title="Venta registrada antes del cambio: su costo incluía la luz">
-                            incluye luz
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </span>
-                  <span role="cell" className={`right ${profit !== null && profit < 0 ? 'is-loss' : ''}`}>
-                    {profit === null ? <span className="muted small">Sin costos</span> : formatCost(Math.round(profit))}
-                  </span>
-                  <span role="cell" className="small">
-                    {s.channel ?? '—'}
-                    {s.paymentMethod && <span className="muted small sales-meta">{paymentLabel(s.paymentMethod)}</span>}
-                  </span>
-                  <span role="cell" className="right">
-                    {s.closingId ? (
-                      <span className="tag tag-muted" title="Ya está en una cuadratura: para anularla, anula primero esa cuadratura">
-                        Cerrada
+                    <span role="cell" className="small">
+                      {s.channel ?? '—'}
+                      {s.paymentMethod && <span className="muted small sales-meta">{paymentLabel(s.paymentMethod)}</span>}
+                    </span>
+                    <span role="cell" className="right">
+                      {o.closed ? (
+                        <span className="tag tag-muted" title="Ya está en una cuadratura: para anularla, anula primero esa cuadratura">
+                          Cerrada
+                        </span>
+                      ) : (
+                        <button
+                          className="icon-btn danger"
+                          disabled={busyKey === o.key}
+                          onClick={() => onDeleteOrder(o)}
+                          title={multi ? 'Anular la venta completa' : 'Anular venta'}
+                          aria-label={multi ? 'Anular la venta completa' : 'Anular venta'}
+                        >
+                          <Icon name="trash" size={17} />
+                        </button>
+                      )}
+                    </span>
+                    {(s.soldByName || s.customer || s.note) && (
+                      <span className="muted small sales-extra">
+                        {[s.soldByName && `Vendió ${s.soldByName}`, s.customer, s.note].filter(Boolean).join(' · ')}
                       </span>
-                    ) : (
-                      <button className="icon-btn danger" disabled={busyId === s.id} onClick={() => onDelete(s)} title="Anular venta" aria-label="Anular venta">
-                        <Icon name="trash" size={17} />
-                      </button>
                     )}
-                  </span>
+                  </div>
+
+                  {open && (
+                    <ul className="sales-lines" aria-label="Productos de la venta">
+                      {o.lines.map((l) => {
+                        const cost = saleCost(l)
+                        const profit = saleProfit(l)
+                        return (
+                          <li key={l.id} className="sales-line">
+                            <span className="sales-product">
+                              {l.color && <span className="swatch sm" style={{ background: l.color }} />}
+                              <span>
+                                <strong>{l.quantity} × </strong>
+                                {l.productId ? <Link to={`/admin/productos/${l.productId}/editar`}>{l.productName}</Link> : l.productName}
+                                {l.quantity > 1 && <span className="muted small"> · {formatPrice(l.unitPrice)} c/u</span>}
+                              </span>
+                            </span>
+                            <span className="right">{formatPrice(saleRevenue(l))}</span>
+                            <span className="right muted small">{cost === null ? '—' : `−${formatCost(Math.round(cost))}`}</span>
+                            <span className={`right small ${profit !== null && profit < 0 ? 'is-loss' : ''}`}>
+                              {profit === null ? <span className="muted">Sin costos</span> : formatCost(Math.round(profit))}
+                            </span>
+                            <span className="right">
+                              {!l.closingId && (
+                                <button
+                                  className="icon-btn danger sm"
+                                  disabled={busyKey === `linea-${l.id}`}
+                                  onClick={() => onDeleteLine(l)}
+                                  title="Quitar solo este producto de la venta"
+                                  aria-label={`Quitar ${l.productName} de la venta`}
+                                >
+                                  <Icon name="close" size={15} />
+                                </button>
+                              )}
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
                 </div>
               )
             })}

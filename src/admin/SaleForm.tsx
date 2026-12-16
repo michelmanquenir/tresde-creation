@@ -33,11 +33,20 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** "2026-11-14" → fecha ISO. Hoy usa la hora actual; otro día, el mediodía (evita saltos por zona horaria). */
-const toSoldAt = (value: string) => {
-  if (!value || value === today()) return undefined
-  const [y, m, d] = value.split('-').map(Number)
-  return new Date(y, m - 1, d, 12).toISOString()
+const nowTime = () => {
+  const d = new Date()
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/**
+ * Fecha y hora de la venta. Si no se tocaron (hoy, hora en blanco) se manda vacío y el servidor usa
+ * el momento exacto en que se cobra. Si se eligió otro día sin hora, queda a mediodía.
+ */
+const toSoldAt = (date: string, time: string): Date | undefined => {
+  if ((!date || date === today()) && !time) return undefined
+  const [y, m, d] = (date || today()).split('-').map(Number)
+  const [hh, mm] = time ? time.split(':').map(Number) : [12, 0]
+  return new Date(y, m - 1, d, hh, mm)
 }
 
 const shortDate = (value: string) => {
@@ -66,6 +75,7 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
   const [customer, setCustomer] = useState('')
   const [note, setNote] = useState('')
   const [date, setDate] = useState(today)
+  const [time, setTime] = useState('') // vacío = la hora en que se cobra
   const [moreOpen, setMoreOpen] = useState(false)
   const [editingPrice, setEditingPrice] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -135,7 +145,7 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
   const sellerName = sellers.find((s) => s.username === soldBy)?.name
   const moreSummary = [
     channel,
-    !seller && shortDate(date),
+    !seller && shortDate(date) + (time ? ` ${time}` : ''),
     `vende ${seller ? session?.name : sellerName ?? session?.name}`,
     customer.trim() && customer.trim(),
   ].filter(Boolean).join(' · ')
@@ -156,6 +166,9 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
       else if (seller && price < p.price) errs[`items[${i}].unitPrice`] = `No puede ser menor a ${formatPrice(p.price)}.`
     })
     if (!payment) errs.paymentMethod = 'Elige cómo pagó.'
+    const soldAt = seller ? undefined : toSoldAt(date, time)
+    if (soldAt && soldAt.getTime() > Date.now() + 60_000) errs.soldAt = 'La venta no puede quedar en el futuro.'
+    if (errs.soldAt) setMoreOpen(true)
     setErrors(errs)
     setError(Object.keys(errs).some((k) => k.startsWith('items[')) ? 'Revisa los productos marcados.' : '')
     if (Object.keys(errs).length) return
@@ -167,7 +180,7 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
         channel,
         customer: customer.trim() || undefined,
         note: note.trim() || undefined,
-        soldAt: seller ? undefined : toSoldAt(date),
+        soldAt: soldAt?.toISOString(),
         paymentMethod: payment as PaymentMethod,
         soldBy: seller ? undefined : soldBy || undefined,
       })
@@ -348,6 +361,20 @@ export default function SaleForm({ products, settings: rawSettings, seller = fal
                 <label className="field">
                   Fecha
                   <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
+                </label>
+              )}
+              {!seller && (
+                <label className="field">
+                  <span>Hora <span className="muted small">{time ? '' : '(al cobrar)'}</span></span>
+                  <span className="pos-time">
+                    <input type="time" value={time} onChange={(e) => setTime(e.target.value)} onFocus={() => !time && setTime(nowTime())} />
+                    {time && (
+                      <button type="button" className="price-reset small" onClick={() => setTime('')} title="Usar la hora en que se cobra">
+                        ahora
+                      </button>
+                    )}
+                  </span>
+                  {errors.soldAt && <span className="field-error">{errors.soldAt}</span>}
                 </label>
               )}
               {!seller && sellers.length > 0 && (

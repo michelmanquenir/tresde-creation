@@ -23,6 +23,7 @@ export type Sale = {
   soldBy?: string // usuario que hizo la venta (no viene en ventas antiguas)
   soldByName?: string
   paymentMethod?: PaymentMethod // no viene en ventas antiguas
+  orderId?: string // une los productos de una misma venta (no viene en ventas antiguas)
 }
 
 export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD'
@@ -71,4 +72,7 @@ export const salesApi = {
   /** Venta con varios productos: se guardan todas las líneas o ninguna. Errores por línea: "items[i].campo". */
   createBatch: (input: SaleBatchInput) => api<Sale[]>('/api/admin/sales/batch', { method: 'POST', body: input, auth: true }),
   remove: (id: number) => api<void>(`/api/admin/sales/${id}`, { method: 'DELETE', auth: true }),
+  /** Anula la venta completa (todos sus productos). */
+  removeOrder: (orderId: string) =>
+    api<void>(`/api/admin/sales/orders/${encodeURIComponent(orderId)}`, { method: 'DELETE', auth: true }),
 }
