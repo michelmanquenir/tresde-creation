@@ -417,6 +417,7 @@
 .closing-amounts > div { padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
 .closing-amounts dt { font-size: .75rem; color: var(--ink-2); }
 .closing-amounts dd { margin: 0; font-weight: 700; }
+.closing-half, .closing-amounts dd.closing-half { font-size: .78rem; font-weight: 400; color: var(--ink-2); }
 .closing-note { margin: 0; }
 @media (max-width: 720px) {
   .closing-split { grid-template-columns: 1fr; }

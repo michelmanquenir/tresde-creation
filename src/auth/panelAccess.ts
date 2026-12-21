@@ -7,8 +7,8 @@ import { useEffect } from 'react'
 
 const raw = (import.meta.env.VITE_PANEL_LOGIN_PATH ?? '').trim()
 
-/** Dirección del login del panel (ej. "/equipo"). Configúrala en Vercel con VITE_PANEL_LOGIN_PATH. */
-export const PANEL_LOGIN_PATH = raw ? `/${raw.replace(/^\/+|\/+$/g, '')}` : '/equipo'
+/** Dirección del login del panel. Se puede cambiar en Vercel con VITE_PANEL_LOGIN_PATH (sin redeploy no cambia). */
+export const PANEL_LOGIN_PATH = raw ? `/${raw.replace(/^\/+|\/+$/g, '')}` : '/mk-acceso-5e368e9c'
 
 const DEVICE_KEY = 'tresd-panel-device'
 

@@ -6,7 +6,6 @@ import { useCategories } from '../context/CategoriesContext'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
 import { canUsePanel } from '../auth/authService'
-import { PANEL_LOGIN_PATH } from '../auth/panelAccess'
 import Icon from './Icon'
 import ThemePicker from './ThemePicker'
 
@@ -15,12 +14,10 @@ export default function Navbar() {
   const { session } = useAuth()
   const { categories } = useCategories()
   const isAdmin = canUsePanel(session?.role)
-  // Botón "Panel": con sesión del equipo (admin, trabajador, vendedor) abre el panel; sin sesión lleva
-  // al login. El login se bloquea tras varios intentos fallidos (lo controla el backend).
-  const panelPath = isAdmin ? '/admin' : !session ? PANEL_LOGIN_PATH : null
-  const panelLabel = isAdmin
-    ? `Panel de administración (${session?.name})`
-    : 'Entrar al panel'
+  // Botón "Panel": solo aparece con sesión del equipo (admin, trabajador, vendedor). Los visitantes no ven
+  // ningún acceso al login del panel; el equipo entra por su dirección privada (PANEL_LOGIN_PATH).
+  const panelPath = isAdmin ? '/admin' : null
+  const panelLabel = `Panel de administración (${session?.name})`
   const [menuOpen, setMenuOpen] = useState(false)
   const [query, setQuery] = useState('')
   const navigate = useNavigate()

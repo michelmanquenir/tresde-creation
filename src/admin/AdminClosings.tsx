@@ -10,6 +10,10 @@ const fullFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short
 /** El corte es las 00:00 del día siguiente: para mostrarlo se usa el día anterior. */
 const cutDay = (iso: string) => new Date(new Date(iso).getTime() - 1)
 
+/** La ganancia se reparte entre los socios del negocio (hacia abajo: nunca suma más que el total). */
+const PARTNERS = 2
+const perPartner = (profit: number) => `${money(Math.floor(Math.round(profit) / PARTNERS))} c/u`
+
 type Amounts = { materials: string; machine: string; profit: string }
 const amountsOf = (p: Closing): Amounts => ({
   materials: String(Math.round(p.materials)),
@@ -189,6 +193,7 @@ export default function AdminClosings() {
                 <span className="closing-box-title"><Icon name="star" size={18} /> Retirar ganancia</span>
                 <span className="muted small">Calculado: {money(preview.profit)}</span>
                 <input type="number" min={0} step={1} inputMode="numeric" value={amounts.profit} onChange={(e) => setAmounts({ ...amounts, profit: e.target.value })} />
+                <span className="closing-half">Entre {PARTNERS}: {perPartner(value(amounts.profit))}</span>
               </label>
             </div>
 
@@ -242,7 +247,7 @@ export default function AdminClosings() {
                 <dl className="closing-amounts">
                   <div><dt>Materia prima</dt><dd>{money(c.materialsReinvested ?? 0)}</dd></div>
                   <div><dt>Máquina</dt><dd>{money(c.machineWithdrawn ?? 0)}</dd></div>
-                  <div><dt>Ganancia</dt><dd>{money(c.profitWithdrawn ?? 0)}</dd></div>
+                  <div><dt>Ganancia</dt><dd>{money(c.profitWithdrawn ?? 0)}</dd><dd className="closing-half">{perPartner(c.profitWithdrawn ?? 0)}</dd></div>
                 </dl>
                 {c.note && <p className="muted small closing-note">{c.note}</p>}
               </li>
