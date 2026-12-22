@@ -17,6 +17,7 @@ const AdminDashboard = lazy(() => import('./admin/AdminDashboard'))
 const AdminSettings = lazy(() => import('./admin/AdminSettings'))
 const AdminSales = lazy(() => import('./admin/AdminSales'))
 const AdminAccessories = lazy(() => import('./admin/AdminAccessories'))
+const AdminFilaments = lazy(() => import('./admin/AdminFilaments'))
 const AdminUsers = lazy(() => import('./admin/AdminUsers'))
 const AdminCategories = lazy(() => import('./admin/AdminCategories'))
 const AdminClosings = lazy(() => import('./admin/AdminClosings'))
@@ -128,6 +129,7 @@ export default function App() {
               <Route path="entregas" element={<AdminDeliveries />} />
               <Route path="inventario" element={<AdminInventory />} />
               <Route path="accesorios" element={<AdminAccessories />} />
+              <Route path="filamentos" element={<AdminFilaments />} />
               <Route path="categorias" element={<AdminCategories />} />
               <Route path="configuracion" element={<RequireAuth adminOnly><AdminSettings /></RequireAuth>} />
               <Route path="usuarios" element={<RequireAuth adminOnly><AdminUsers /></RequireAuth>} />

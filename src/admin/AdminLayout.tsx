@@ -30,6 +30,7 @@ const MENU = [
   { to: '/admin/entregas', label: 'Entregas', icon: 'truck', isActive: (p: string) => p === '/admin/entregas' },
   { to: '/admin/cuadratura', label: 'Cuadratura', icon: 'wallet', isActive: (p: string) => p === '/admin/cuadratura', adminOnly: true },
   { to: '/admin/categorias', label: 'Categorías', icon: 'layers', isActive: (p: string) => p === '/admin/categorias' },
+  { to: '/admin/filamentos', label: 'Filamentos', icon: 'palette', isActive: (p: string) => p === '/admin/filamentos' },
   { to: '/admin/accesorios', label: 'Accesorios', icon: 'key', isActive: (p: string) => p === '/admin/accesorios' },
   { to: '/admin/llaveros', label: 'Llaveros 3D', icon: 'key', isActive: (p: string) => p === '/admin/llaveros' },
   { to: '/admin/qr', label: 'Códigos QR', icon: 'qr', isActive: (p: string) => p === '/admin/qr', adminOnly: true },
