@@ -878,7 +878,7 @@
 .sd-head .legend { margin: 0; width: auto; float: none; }
 .sd-group { margin: 0; flex-wrap: wrap; }
 .sd-table { display: grid; }
-.sd-row { display: grid; grid-template-columns: minmax(220px, 2.2fr) minmax(110px, 1.2fr) .6fr 1fr 1fr .9fr 1fr; gap: 12px; align-items: center; padding: 10px 4px; border-top: 1px solid var(--line); }
+.sd-row { display: grid; grid-template-columns: minmax(220px, 2.2fr) minmax(110px, 1.2fr) .6fr 1fr 1fr 1fr; gap: 12px; align-items: center; padding: 10px 4px; border-top: 1px solid var(--line); }
 .sd-row-head { border-top: 0; font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
 .sd-row .num { text-align: right; justify-self: end; }
 .sd-row-head .num { justify-self: end; }
@@ -892,7 +892,7 @@
 .sd-bar { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
 .sd-bar span { display: block; height: 100%; background: var(--accent, var(--ink)); border-radius: 4px; }
 .sd-row .is-loss { color: #c0392b; }
-.sd-row.has-stock { grid-template-columns: minmax(200px, 2fr) .9fr minmax(100px, 1fr) .8fr .55fr 1fr .9fr .8fr .95fr; }
+.sd-row.has-stock { grid-template-columns: minmax(200px, 2fr) .9fr minmax(100px, 1fr) .8fr .55fr 1fr .9fr .95fr; }
 .sd-stock.is-out { color: #c0392b; font-weight: 600; }
 @media (max-width: 1150px) {
   .sd-row.has-stock { grid-template-columns: minmax(180px, 2fr) .9fr minmax(100px, 1fr) .8fr 1fr 1fr; }

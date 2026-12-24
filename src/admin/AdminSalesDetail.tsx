@@ -35,8 +35,8 @@ type Row = {
   stock?: number // stock actual
 }
 
-type SortKey = 'name' | 'delivered' | 'units' | 'stock' | 'orders' | 'revenue' | 'profit' | 'avg' | 'last'
-const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = { name: 'asc', delivered: 'desc', units: 'desc', stock: 'desc', orders: 'desc', revenue: 'desc', profit: 'desc', avg: 'desc', last: 'desc' }
+type SortKey = 'name' | 'delivered' | 'units' | 'stock' | 'orders' | 'revenue' | 'profit' | 'last'
+const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = { name: 'asc', delivered: 'desc', units: 'desc', stock: 'desc', orders: 'desc', revenue: 'desc', profit: 'desc', last: 'desc' }
 
 const dateFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -200,7 +200,6 @@ export default function AdminSalesDetail() {
       orders: (r) => r.orders.size,
       revenue: (r) => r.revenue,
       profit: (r) => r.profit ?? -Infinity,
-      avg: (r) => (r.units ? r.revenue / r.units : 0),
       last: (r) => r.last,
     }
     const sign = sort.dir === 'asc' ? 1 : -1
@@ -233,11 +232,11 @@ export default function AdminSalesDetail() {
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: FIRST_DIR[key] }))
-  const th = (key: SortKey, label: string, className = '') => {
+  const th = (key: SortKey, label: string, className = '', hint?: string) => {
     const active = sort.key === key
     return (
       <span role="columnheader" className={className} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-        <button type="button" className={`sort-th ${active ? 'is-active' : ''}`} onClick={() => toggleSort(key)}>
+        <button type="button" className={`sort-th ${active ? 'is-active' : ''}`} onClick={() => toggleSort(key)} title={hint}>
           {label}
           <span className="sort-arrow" aria-hidden="true">{active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
         </button>
@@ -251,10 +250,10 @@ export default function AdminSalesDetail() {
       : 'todas las fechas'
 
   const onExport = () => {
-    const head = [GROUPS.find((g) => g.key === groupBy)!.label, ...(groupBy === 'color' ? ['Color'] : []), groupBy === 'category' ? 'Productos' : 'Categoría', ...(withDeliveries ? ['Entregadas'] : []), 'Unidades vendidas', ...(withDeliveries ? ['Stock actual'] : []), 'Ventas', 'Ingresos', 'Ganancia', 'Precio promedio', 'Última venta']
+    const head = [GROUPS.find((g) => g.key === groupBy)!.label, ...(groupBy === 'color' ? ['Color'] : []), groupBy === 'category' ? 'Productos' : 'Categoría', ...(withDeliveries ? ['Entregadas'] : []), 'Unidades vendidas', ...(withDeliveries ? ['Stock actual'] : []), 'Ventas', 'Ingresos', 'Ganancia', 'Última venta']
     const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
     const lines = rows.map((r) =>
-      [r.name, ...(groupBy === 'color' ? [r.color ?? ''] : []), r.sub ?? '', ...(withDeliveries ? [r.delivered ?? ''] : []), r.units, ...(withDeliveries ? [r.stock ?? ''] : []), r.orders.size, Math.round(r.revenue), r.profit === null ? '' : Math.round(r.profit), r.units ? Math.round(r.revenue / r.units) : '', r.last ? dateFmt.format(new Date(r.last)) : '']
+      [r.name, ...(groupBy === 'color' ? [r.color ?? ''] : []), r.sub ?? '', ...(withDeliveries ? [r.delivered ?? ''] : []), r.units, ...(withDeliveries ? [r.stock ?? ''] : []), r.orders.size, Math.round(r.revenue), r.profit === null ? '' : Math.round(r.profit), r.last ? dateFmt.format(new Date(r.last)) : '']
         .map(cell)
         .join(';'),
     )
@@ -395,10 +394,9 @@ export default function AdminSalesDetail() {
               {withDeliveries && th('delivered', 'Entregadas', 'num')}
               {th('units', 'Vendidas', 'num')}
               {withDeliveries && th('stock', 'Quedan', 'num')}
-              {th('orders', 'Ventas', 'num')}
+              {th('orders', 'Ventas', 'num', 'En cuántas ventas (cobros) apareció este producto')}
               {th('revenue', 'Ingresos', 'num')}
               {th('profit', 'Ganancia', 'num')}
-              {th('avg', 'Precio prom.', 'num')}
               {th('last', 'Última venta', 'num')}
             </div>
             {rows.map((r, i) => (
@@ -434,7 +432,6 @@ export default function AdminSalesDetail() {
                     <span className={r.profit < 0 ? 'is-loss' : ''}>{formatCost(r.profit)}{r.withoutCost > 0 && <span className="muted small"> *</span>}</span>
                   )}
                 </span>
-                <span role="cell" className="num sd-c-minor" data-label="Precio prom.">{r.units ? formatPrice(Math.round(r.revenue / r.units)) : '–'}</span>
                 <span role="cell" className="num muted small sd-c-minor" data-label="Última">{r.last ? dateFmt.format(new Date(r.last)) : 'Sin ventas'}</span>
               </div>
             ))}
@@ -446,7 +443,6 @@ export default function AdminSalesDetail() {
               <span role="cell" className="num sd-c-minor" data-label="Ventas">{totalOrders}</span>
               <span role="cell" className="num" data-label="Ingresos"><strong>{formatPrice(Math.round(totalRevenue))}</strong></span>
               <span role="cell" className="num" data-label="Ganancia">{formatCost(knownProfit)}</span>
-              <span role="cell" className="num sd-c-minor" data-label="Precio prom.">{totalUnits ? formatPrice(Math.round(totalRevenue / totalUnits)) : '–'}</span>
               <span role="cell" className="sd-c-minor" />
             </div>
           </div>
