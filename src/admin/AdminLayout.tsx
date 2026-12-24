@@ -26,6 +26,7 @@ const MENU = [
   { to: '/admin/productos/nuevo', label: 'Nuevo producto', icon: 'plus', isActive: (p: string) => p === '/admin/productos/nuevo' },
   { to: '/admin/ventas/nueva', label: 'Nueva venta', icon: 'cart', isActive: (p: string) => p === '/admin/ventas/nueva', seller: true },
   { to: '/admin/ventas', label: 'Ventas', icon: 'chart', isActive: (p: string) => p === '/admin/ventas', seller: true },
+  { to: '/admin/ventas/detalle', label: 'Detalle de ventas', icon: 'receipt', isActive: (p: string) => p === '/admin/ventas/detalle' },
   { to: '/admin/inventario', label: 'Inventario', icon: 'box', isActive: (p: string) => p === '/admin/inventario' },
   { to: '/admin/entregas', label: 'Entregas', icon: 'truck', isActive: (p: string) => p === '/admin/entregas' },
   { to: '/admin/cuadratura', label: 'Cuadratura', icon: 'wallet', isActive: (p: string) => p === '/admin/cuadratura', adminOnly: true },

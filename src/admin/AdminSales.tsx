@@ -180,9 +180,14 @@ export default function AdminSales() {
           <h1>Ventas</h1>
           <p className="muted">Cuánto vendes y ganas, y el historial de ventas.</p>
         </div>
-        <Link to="/admin/ventas/nueva" className="btn btn-primary">
-          <Icon name="plus" size={18} /> Nueva venta
-        </Link>
+        <div className="sales-title-actions">
+          <Link to="/admin/ventas/detalle" className="btn btn-ghost">
+            <Icon name="receipt" size={18} /> Detalle por producto
+          </Link>
+          <Link to="/admin/ventas/nueva" className="btn btn-primary">
+            <Icon name="plus" size={18} /> Nueva venta
+          </Link>
+        </div>
       </div>
 
       {error && <div className="alert">{error}</div>}
@@ -291,7 +296,10 @@ export default function AdminSales() {
           </section>
 
           <section className="panel">
-            <h2 className="legend">Más vendidos</h2>
+            <div className="sales-top-head">
+              <h2 className="legend">Más vendidos</h2>
+              <Link to="/admin/ventas/detalle" className="small">Ver detalle por producto →</Link>
+            </div>
             <ul className="dash-bars sales-top">
               {top.map((p) => (
                 <li key={p.key} title={`${p.units} u. · ${formatPrice(p.revenue)}${p.profit !== null ? ` · ganancia ${formatCost(Math.round(p.profit))}` : ''}`}>
