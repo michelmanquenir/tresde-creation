@@ -24,6 +24,24 @@ function ProfitHint({ product: p, settings }: { product: Product; settings: Cost
   )
 }
 
+// Orden de la tabla: al tocar una columna se ordena; al tocarla de nuevo se invierte.
+type SortKey = 'name' | 'category' | 'price' | 'stock' | 'status'
+type Sort = { key: SortKey; dir: 'asc' | 'desc' } | null
+// Números parten de mayor a menor; textos, de la A a la Z
+const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = { name: 'asc', category: 'asc', price: 'desc', stock: 'desc', status: 'asc' }
+const SORT_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Orden original' },
+  { value: 'stock:desc', label: 'Stock: mayor a menor' },
+  { value: 'stock:asc', label: 'Stock: menor a mayor' },
+  { value: 'price:desc', label: 'Precio: mayor a menor' },
+  { value: 'price:asc', label: 'Precio: menor a mayor' },
+  { value: 'name:asc', label: 'Nombre: A → Z' },
+  { value: 'name:desc', label: 'Nombre: Z → A' },
+  { value: 'category:asc', label: 'Categoría: A → Z' },
+  { value: 'status:asc', label: 'Visibles primero' },
+  { value: 'status:desc', label: 'Ocultos primero' },
+]
+
 export default function AdminProducts() {
   const { reload: reloadStore } = useProducts()
   const { categories, getCategory } = useCategories()
@@ -38,6 +56,7 @@ export default function AdminProducts() {
   const [notice, setNotice] = useState(saved ? 'saved' : '')
   const fileInput = useRef<HTMLInputElement>(null)
   const costSettings = useCostSettings()
+  const [sort, setSort] = useState<Sort>(null)
 
   const load = () =>
     adminApi
@@ -55,10 +74,41 @@ export default function AdminProducts() {
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return products.filter(
+    const filtered = products.filter(
       (p) => (!category || productCategories(p).includes(category)) && (!q || p.name.toLowerCase().includes(q)),
     )
-  }, [products, query, category])
+    if (!sort) return filtered
+    const catName = (p: Product) => getCategory(p.category)?.name ?? ''
+    const cmp: Record<SortKey, (a: Product, b: Product) => number> = {
+      name: (a, b) => a.name.localeCompare(b.name, 'es'),
+      category: (a, b) => catName(a).localeCompare(catName(b), 'es'),
+      price: (a, b) => a.price - b.price,
+      stock: (a, b) => (a.stock ?? 0) - (b.stock ?? 0),
+      status: (a, b) => Number(!!a.hidden) - Number(!!b.hidden),
+    }
+    const sign = sort.dir === 'asc' ? 1 : -1
+    // Empates: por nombre, para que el orden no salte
+    return [...filtered].sort((a, b) => sign * cmp[sort.key](a, b) || a.name.localeCompare(b.name, 'es'))
+  }, [products, query, category, sort, getCategory])
+
+  const toggleSort = (key: SortKey) =>
+    setSort((s) => (s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: FIRST_DIR[key] }))
+  const sortHeader = (key: SortKey, label: string) => {
+    const active = sort?.key === key
+    const hint = (dir: 'asc' | 'desc') =>
+      key === 'name' || key === 'category' ? (dir === 'asc' ? 'A → Z' : 'Z → A')
+        : key === 'status' ? (dir === 'asc' ? 'visibles primero' : 'ocultos primero')
+        : dir === 'desc' ? 'mayor a menor' : 'menor a mayor'
+    const next = active ? (sort.dir === 'asc' ? 'desc' : 'asc') : FIRST_DIR[key]
+    return (
+      <span role="columnheader" aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button type="button" className={`sort-th ${active ? 'is-active' : ''}`} onClick={() => toggleSort(key)} title={`Ordenar: ${hint(next)}`}>
+          {label}
+          <span className={`sort-arrow ${active ? sort.dir : ''}`} aria-hidden="true">{active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span>
+        </button>
+      </span>
+    )
+  }
 
   // Ejecuta una acción contra la API y muestra el error si falla
   const run = async (id: string, action: () => Promise<unknown>) => {
@@ -176,6 +226,18 @@ export default function AdminProducts() {
           <option value="">Todas las categorías</option>
           {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
+        {/* En el celular no se ven los títulos de la tabla: el orden se elige aquí */}
+        <select
+          className="sort-select"
+          value={sort ? `${sort.key}:${sort.dir}` : ''}
+          onChange={(e) => {
+            const [key, dir] = e.target.value.split(':') as [SortKey, 'asc' | 'desc']
+            setSort(e.target.value ? { key, dir } : null)
+          }}
+          aria-label="Ordenar productos"
+        >
+          {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
         <div className="admin-toolbar-actions">
           <button className="btn btn-ghost btn-sm" onClick={onExport} title="Descargar respaldo en JSON">
             <Icon name="download" size={16} /> Exportar
@@ -196,11 +258,11 @@ export default function AdminProducts() {
       ) : (
         <div className="admin-table" role="table" aria-label="Lista de productos">
           <div className="admin-row admin-row-head" role="row">
-            <span role="columnheader">Producto</span>
-            <span role="columnheader">Categoría</span>
-            <span role="columnheader">Precio</span>
-            <span role="columnheader">Stock</span>
-            <span role="columnheader">Estado</span>
+            {sortHeader('name', 'Producto')}
+            {sortHeader('category', 'Categoría')}
+            {sortHeader('price', 'Precio')}
+            {sortHeader('stock', 'Stock')}
+            {sortHeader('status', 'Estado')}
             <span role="columnheader" className="right">Acciones</span>
           </div>
           {list.map((p) => (

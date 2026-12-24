@@ -855,3 +855,14 @@
 }
 .fil-filters .chips { margin: 0; flex-wrap: wrap; }
 .fil-buy-head .btn { white-space: nowrap; }
+
+/* Títulos de tabla que ordenan */
+.sort-th { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.sort-th:hover { color: var(--ink); }
+.sort-th.is-active { color: var(--ink); }
+.sort-arrow { font-size: .7rem; opacity: .45; }
+.sort-th.is-active .sort-arrow { opacity: 1; color: var(--accent, var(--ink)); }
+.sort-select { display: none; }
+@media (max-width: 820px) {
+  .sort-select { display: block; }
+}
