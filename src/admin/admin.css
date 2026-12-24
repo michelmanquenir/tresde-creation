@@ -892,12 +892,20 @@
 .sd-bar { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin-top: 4px; }
 .sd-bar span { display: block; height: 100%; background: var(--accent, var(--ink)); border-radius: 4px; }
 .sd-row .is-loss { color: #c0392b; }
+.sd-row.has-stock { grid-template-columns: minmax(200px, 2fr) .9fr minmax(100px, 1fr) .8fr .55fr 1fr .9fr .8fr .95fr; }
+.sd-stock.is-out { color: #c0392b; font-weight: 600; }
+@media (max-width: 1150px) {
+  .sd-row.has-stock { grid-template-columns: minmax(180px, 2fr) .9fr minmax(100px, 1fr) .8fr 1fr 1fr; }
+  .sd-row.has-stock .sd-c-minor { display: none; }
+}
 @media (max-width: 900px) {
   .sd-row-head { display: none; }
-  .sd-row { grid-template-columns: 1fr auto; row-gap: 4px; }
-  .sd-row > :nth-child(n+3) { grid-column: 1 / -1; justify-self: stretch; text-align: left; display: flex; justify-content: space-between; font-size: .88rem; }
-  .sd-row > :nth-child(n+3)::before { content: attr(data-label); color: var(--ink-2); }
-  .sd-row > :nth-child(n+3):empty, .sd-row > :nth-child(3), .sd-row > :nth-child(6), .sd-row > :nth-child(7) { display: none; }
+  .sd-row, .sd-row.has-stock { grid-template-columns: 1fr auto; row-gap: 4px; }
+  .sd-row > :nth-child(n+3), .sd-row .sd-c-extra { grid-column: 1 / -1; justify-self: stretch; text-align: left; display: flex; justify-content: space-between; font-size: .88rem; }
+  .sd-row > :nth-child(n+3)::before, .sd-row .sd-c-extra::before { content: attr(data-label); color: var(--ink-2); font-weight: 400; }
+  .sd-row .sd-units { grid-column: 2; grid-row: 1; }
+  .sd-row-total .sd-total-units { grid-column: 1 / -1; }
+  .sd-row .sd-c-minor, .sd-row > :empty { display: none; }
   .sd-units { min-width: 90px; }
   .sd-filters .admin-search { max-width: none; flex-basis: 100%; order: -1; }
   .sd-filters select { flex: 1 1 150px; }

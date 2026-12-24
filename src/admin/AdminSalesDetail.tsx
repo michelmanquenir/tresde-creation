@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { formatPrice } from '../data/catalog'
+import { formatPrice, type Product } from '../data/catalog'
+import { adminApi } from '../api/products'
+import { deliveriesApi, type Delivery } from '../api/deliveries'
 import { PAYMENT_METHODS, paymentLabel, salesApi, type Sale } from '../api/sales'
 import { useCategories } from '../context/CategoriesContext'
 import { formatCost } from '../utils/pricing'
@@ -8,7 +10,8 @@ import { PERIODS, customRange, orderKey, periodRange, saleProfit, saleRevenue, t
 import Icon from '../components/Icon'
 
 // Detalle de ventas: cuántas unidades se vendieron de cada producto (o categoría, o color),
-// con filtros por fechas, categoría, vendedor, canal y pago.
+// con filtros por fechas, categoría, vendedor, canal y pago. Al lado, las unidades entregadas
+// (entregas aceptadas en el mismo período) y el stock que queda hoy.
 
 type GroupBy = 'product' | 'color' | 'category'
 const GROUPS: { key: GroupBy; label: string }[] = [
@@ -28,10 +31,12 @@ type Row = {
   profit: number | null
   withoutCost: number
   last: number // última venta (ms)
+  delivered?: number // unidades entregadas (aceptadas) en el período; no aplica al agrupar por color
+  stock?: number // stock actual
 }
 
-type SortKey = 'name' | 'units' | 'orders' | 'revenue' | 'profit' | 'avg' | 'last'
-const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = { name: 'asc', units: 'desc', orders: 'desc', revenue: 'desc', profit: 'desc', avg: 'desc', last: 'desc' }
+type SortKey = 'name' | 'delivered' | 'units' | 'stock' | 'orders' | 'revenue' | 'profit' | 'avg' | 'last'
+const FIRST_DIR: Record<SortKey, 'asc' | 'desc'> = { name: 'asc', delivered: 'desc', units: 'desc', stock: 'desc', orders: 'desc', revenue: 'desc', profit: 'desc', avg: 'desc', last: 'desc' }
 
 const dateFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -50,6 +55,14 @@ export default function AdminSalesDetail() {
   const [channel, setChannel] = useState('')
   const [payment, setPayment] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'units', dir: 'desc' })
+  const [products, setProducts] = useState<Product[] | null>(null)
+  const [deliveries, setDeliveries] = useState<Delivery[] | null>(null)
+
+  // Productos (stock actual) y entregas aceptadas: se cargan una vez; si fallan, la tabla sigue sin esas columnas
+  useEffect(() => {
+    adminApi.list().then(setProducts).catch(() => setProducts([]))
+    deliveriesApi.list('ACCEPTED').then(setDeliveries).catch(() => setDeliveries([]))
+  }, [])
 
   const range = useMemo(
     () => (period === 'custom' ? customRange(customFrom, customTo) : periodRange(period)),
@@ -101,26 +114,46 @@ export default function AdminSalesDetail() {
       (!q || norm(`${s.productName} ${s.color ?? ''} ${catName(s.category)}`).includes(q)),
   )
 
+  // Sin filtros propios de la venta (vendedor, canal, pago) se muestran también los productos
+  // entregados que no se vendieron en el período.
+  const saleOnlyFilter = !!(seller || channel || payment)
+  const withDeliveries = groupBy !== 'color'
+
   const rows = useMemo(() => {
+    const byId = new Map((products ?? []).map((p) => [p.id, p]))
+    // Unidades entregadas por producto en el período (fecha en que se aceptó, que es cuando entra al stock)
+    const delivered = new Map<string, { name: string; units: number }>()
+    for (const d of deliveries ?? []) {
+      const at = new Date(d.resolvedAt ?? d.deliveredAt).getTime()
+      if ((range.from && at < range.from.getTime()) || (range.to && at >= range.to.getTime())) continue
+      for (const it of d.items) {
+        const key = it.productId ?? it.productName
+        const e = delivered.get(key) ?? { name: it.productName, units: 0 }
+        e.units += it.quantity
+        delivered.set(key, e)
+      }
+    }
+    const matches = (name: string, cat?: string) =>
+      (!category || (category === '-' ? !cat : cat === category)) && (!q || norm(`${name} ${catName(cat)}`).includes(q))
+
     const map = new Map<string, Row & { products?: Set<string> }>()
+    const empty = (key: string, name: string, cat?: string, color?: string): Row & { products: Set<string> } => ({
+      key,
+      name: groupBy === 'category' ? catName(cat) : name,
+      color,
+      sub: groupBy === 'category' ? undefined : catName(cat),
+      units: 0,
+      orders: new Set<string>(),
+      revenue: 0,
+      profit: 0,
+      withoutCost: 0,
+      last: 0,
+      products: new Set<string>(),
+    })
     for (const s of filtered) {
       const product = s.productId ?? s.productName
       const key = groupBy === 'category' ? s.category ?? '-' : groupBy === 'color' ? `${product}|${s.color ?? ''}` : product
-      const r =
-        map.get(key) ??
-        {
-          key,
-          name: groupBy === 'category' ? catName(s.category) : s.productName,
-          color: groupBy === 'color' ? s.color : undefined,
-          sub: groupBy === 'category' ? undefined : catName(s.category),
-          units: 0,
-          orders: new Set<string>(),
-          revenue: 0,
-          profit: 0,
-          withoutCost: 0,
-          last: 0,
-          products: new Set<string>(),
-        }
+      const r = map.get(key) ?? empty(key, s.productName, s.category, groupBy === 'color' ? s.color : undefined)
       r.units += s.quantity
       r.orders.add(orderKey(s))
       r.revenue += saleRevenue(s)
@@ -131,6 +164,28 @@ export default function AdminSalesDetail() {
       r.products?.add(product)
       map.set(key, r)
     }
+    if (withDeliveries) {
+      // Entregados sin ventas en el período
+      if (!saleOnlyFilter) {
+        for (const [id, e] of delivered) {
+          const cat = byId.get(id)?.category
+          const key = groupBy === 'category' ? cat ?? '-' : id
+          if (!e.units || !matches(e.name, cat)) continue
+          const r = map.get(key) ?? empty(key, byId.get(id)?.name ?? e.name, cat)
+          r.products?.add(id)
+          map.set(key, r)
+        }
+      }
+      for (const r of map.values()) {
+        if (groupBy === 'category') {
+          r.delivered = [...delivered.entries()].reduce((sum, [id, e]) => sum + ((byId.get(id)?.category ?? '-') === r.key ? e.units : 0), 0)
+          r.stock = (products ?? []).reduce((sum, p) => sum + (p.category === r.key ? p.stock ?? 0 : 0), 0)
+        } else {
+          r.delivered = delivered.get(r.key)?.units ?? 0
+          r.stock = byId.get(r.key)?.stock
+        }
+      }
+    }
     const list = [...map.values()].map((r) => {
       // Si ninguna venta del grupo tiene costo, no se muestra ganancia
       if (r.withoutCost === r.units) r.profit = null
@@ -140,10 +195,12 @@ export default function AdminSalesDetail() {
     const val: Record<SortKey, (r: Row) => number | string> = {
       name: (r) => r.name,
       units: (r) => r.units,
+      delivered: (r) => r.delivered ?? -1,
+      stock: (r) => r.stock ?? -1,
       orders: (r) => r.orders.size,
       revenue: (r) => r.revenue,
       profit: (r) => r.profit ?? -Infinity,
-      avg: (r) => r.revenue / r.units,
+      avg: (r) => (r.units ? r.revenue / r.units : 0),
       last: (r) => r.last,
     }
     const sign = sort.dir === 'asc' ? 1 : -1
@@ -153,7 +210,7 @@ export default function AdminSalesDetail() {
       const c = typeof va === 'string' ? va.localeCompare(vb as string, 'es') : va - (vb as number)
       return sign * c || a.name.localeCompare(b.name, 'es')
     })
-  }, [filtered, groupBy, sort])
+  }, [filtered, groupBy, sort, products, deliveries, range, category, q, saleOnlyFilter, withDeliveries])
 
   const totalUnits = rows.reduce((s, r) => s + r.units, 0)
   const totalRevenue = rows.reduce((s, r) => s + r.revenue, 0)
@@ -161,6 +218,9 @@ export default function AdminSalesDetail() {
   const knownProfit = filtered.reduce((s, x) => s + (saleProfit(x) ?? 0), 0)
   const noCostUnits = filtered.reduce((s, x) => s + (saleProfit(x) === null ? x.quantity : 0), 0)
   const maxUnits = Math.max(1, ...rows.map((r) => r.units))
+  const totalDelivered = rows.reduce((s, r) => s + (r.delivered ?? 0), 0)
+  const totalStock = rows.reduce((s, r) => s + (r.stock ?? 0), 0)
+  const extrasReady = withDeliveries && !!products && !!deliveries
   const activeFilters = [category, seller, channel, payment, query.trim()].filter(Boolean).length
 
   const clearFilters = () => {
@@ -191,10 +251,10 @@ export default function AdminSalesDetail() {
       : 'todas las fechas'
 
   const onExport = () => {
-    const head = [GROUPS.find((g) => g.key === groupBy)!.label, ...(groupBy === 'color' ? ['Color'] : []), groupBy === 'category' ? 'Productos' : 'Categoría', 'Unidades', 'Ventas', 'Ingresos', 'Ganancia', 'Precio promedio', 'Última venta']
+    const head = [GROUPS.find((g) => g.key === groupBy)!.label, ...(groupBy === 'color' ? ['Color'] : []), groupBy === 'category' ? 'Productos' : 'Categoría', ...(withDeliveries ? ['Entregadas'] : []), 'Unidades vendidas', ...(withDeliveries ? ['Stock actual'] : []), 'Ventas', 'Ingresos', 'Ganancia', 'Precio promedio', 'Última venta']
     const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
     const lines = rows.map((r) =>
-      [r.name, ...(groupBy === 'color' ? [r.color ?? ''] : []), r.sub ?? '', r.units, r.orders.size, Math.round(r.revenue), r.profit === null ? '' : Math.round(r.profit), Math.round(r.revenue / r.units), dateFmt.format(new Date(r.last))]
+      [r.name, ...(groupBy === 'color' ? [r.color ?? ''] : []), r.sub ?? '', ...(withDeliveries ? [r.delivered ?? ''] : []), r.units, ...(withDeliveries ? [r.stock ?? ''] : []), r.orders.size, Math.round(r.revenue), r.profit === null ? '' : Math.round(r.profit), r.units ? Math.round(r.revenue / r.units) : '', r.last ? dateFmt.format(new Date(r.last)) : '']
         .map(cell)
         .join(';'),
     )
@@ -286,7 +346,11 @@ export default function AdminSalesDetail() {
         <div>
           <span>Unidades vendidas</span>
           <strong>{sales ? totalUnits : '–'}</strong>
-          <span className="muted small">{rows.length} {groupBy === 'category' ? (rows.length === 1 ? 'categoría' : 'categorías') : rows.length === 1 ? 'producto distinto' : 'productos distintos'}</span>
+          <span className="muted small">
+            {extrasReady
+              ? `de ${totalDelivered} entregadas · quedan ${totalStock} en stock`
+              : `${rows.length} ${groupBy === 'category' ? (rows.length === 1 ? 'categoría' : 'categorías') : rows.length === 1 ? 'producto distinto' : 'productos distintos'}`}
+          </span>
         </div>
         <div>
           <span>Ventas</span>
@@ -326,9 +390,11 @@ export default function AdminSalesDetail() {
           </div>
         ) : (
           <div className="sd-table" role="table" aria-label="Detalle de ventas">
-            <div className="sd-row sd-row-head" role="row">
+            <div className={`sd-row sd-row-head ${withDeliveries ? 'has-stock' : ''}`} role="row">
               {th('name', GROUPS.find((g) => g.key === groupBy)!.label)}
-              {th('units', 'Unidades', 'num')}
+              {withDeliveries && th('delivered', 'Entregadas', 'num')}
+              {th('units', 'Vendidas', 'num')}
+              {withDeliveries && th('stock', 'Quedan', 'num')}
               {th('orders', 'Ventas', 'num')}
               {th('revenue', 'Ingresos', 'num')}
               {th('profit', 'Ganancia', 'num')}
@@ -336,7 +402,7 @@ export default function AdminSalesDetail() {
               {th('last', 'Última venta', 'num')}
             </div>
             {rows.map((r, i) => (
-              <div key={r.key} className="sd-row" role="row">
+              <div key={r.key} className={`sd-row ${withDeliveries ? 'has-stock' : ''}`} role="row">
                 <span role="cell" className="sd-name">
                   <span className="sd-rank muted">{i + 1}</span>
                   {r.color && <span className="fil-dot" style={{ background: r.color }} title={r.color} />}
@@ -345,36 +411,54 @@ export default function AdminSalesDetail() {
                     {r.sub && <span className="muted small">{r.sub}</span>}
                   </span>
                 </span>
+                {withDeliveries && (
+                  <span role="cell" className="num sd-c-extra" data-label="Entregadas">
+                    {!extrasReady ? '…' : r.delivered ? <span>{r.delivered} <span className="muted small">u.</span></span> : <span className="muted">0</span>}
+                  </span>
+                )}
                 <span role="cell" className="num sd-units">
                   <strong>{r.units}</strong> <span className="muted small">u.</span>
                   <span className="sd-bar" aria-hidden="true"><span style={{ width: `${(r.units / maxUnits) * 100}%` }} /></span>
                 </span>
-                <span role="cell" className="num" data-label="Ventas">{r.orders.size}</span>
+                {withDeliveries && (
+                  <span role="cell" className="num sd-c-extra" data-label="Quedan en stock">
+                    {!extrasReady ? '…' : r.stock === undefined ? <span className="muted small" title="El producto ya no existe">—</span> : (
+                      <span className={`sd-stock ${r.stock === 0 ? 'is-out' : ''}`}>{r.stock} <span className="muted small">u.</span></span>
+                    )}
+                  </span>
+                )}
+                <span role="cell" className="num sd-c-minor" data-label="Ventas">{r.orders.size}</span>
                 <span role="cell" className="num" data-label="Ingresos">{formatPrice(Math.round(r.revenue))}</span>
                 <span role="cell" className="num" data-label="Ganancia">
                   {r.profit === null ? <span className="muted small">Sin costos</span> : (
                     <span className={r.profit < 0 ? 'is-loss' : ''}>{formatCost(r.profit)}{r.withoutCost > 0 && <span className="muted small"> *</span>}</span>
                   )}
                 </span>
-                <span role="cell" className="num" data-label="Precio prom.">{formatPrice(Math.round(r.revenue / r.units))}</span>
-                <span role="cell" className="num muted small" data-label="Última">{dateFmt.format(new Date(r.last))}</span>
+                <span role="cell" className="num sd-c-minor" data-label="Precio prom.">{r.units ? formatPrice(Math.round(r.revenue / r.units)) : '–'}</span>
+                <span role="cell" className="num muted small sd-c-minor" data-label="Última">{r.last ? dateFmt.format(new Date(r.last)) : 'Sin ventas'}</span>
               </div>
             ))}
-            <div className="sd-row sd-row-total" role="row">
+            <div className={`sd-row sd-row-total ${withDeliveries ? 'has-stock' : ''}`} role="row">
               <span role="cell"><strong>Total</strong></span>
-              <span role="cell" className="num"><strong>{totalUnits}</strong> <span className="muted small">u.</span></span>
-              <span role="cell" className="num" data-label="Ventas">{totalOrders}</span>
+              {withDeliveries && <span role="cell" className="num sd-c-extra" data-label="Entregadas">{extrasReady ? <span><strong>{totalDelivered}</strong> <span className="muted small">u.</span></span> : '…'}</span>}
+              <span role="cell" className="num sd-total-units" data-label="Vendidas"><span><strong>{totalUnits}</strong> <span className="muted small">u.</span></span></span>
+              {withDeliveries && <span role="cell" className="num sd-c-extra" data-label="Quedan en stock">{extrasReady ? <span><strong>{totalStock}</strong> <span className="muted small">u.</span></span> : '…'}</span>}
+              <span role="cell" className="num sd-c-minor" data-label="Ventas">{totalOrders}</span>
               <span role="cell" className="num" data-label="Ingresos"><strong>{formatPrice(Math.round(totalRevenue))}</strong></span>
               <span role="cell" className="num" data-label="Ganancia">{formatCost(knownProfit)}</span>
-              <span role="cell" className="num" data-label="Precio prom.">{totalUnits ? formatPrice(Math.round(totalRevenue / totalUnits)) : '–'}</span>
-              <span role="cell" />
+              <span role="cell" className="num sd-c-minor" data-label="Precio prom.">{totalUnits ? formatPrice(Math.round(totalRevenue / totalUnits)) : '–'}</span>
+              <span role="cell" className="sd-c-minor" />
             </div>
           </div>
         )}
         {rows.some((r) => r.withoutCost > 0 && r.profit !== null) && (
           <p className="muted small">* Algunas unidades no tenían costos cargados: su ganancia no se suma.</p>
         )}
-        <p className="muted small">"Ventas" cuenta cada cobro una vez, aunque lleve varios productos. Incluye ventas ya cerradas en la cuadratura.</p>
+        <p className="muted small">
+          "Ventas" cuenta cada cobro una vez, aunque lleve varios productos. Incluye ventas ya cerradas en la cuadratura.
+          {withDeliveries && ' "Entregadas" son las entregas aceptadas en el mismo período; "Quedan" es el stock de hoy (también cambia con ajustes manuales y ventas anuladas).'}
+          {groupBy === 'color' && ' Al agrupar por color no se muestran entregas ni stock (las entregas no llevan color).'}
+        </p>
       </section>
     </>
   )
