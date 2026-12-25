@@ -910,3 +910,7 @@
   .sd-filters .admin-search { max-width: none; flex-basis: 100%; order: -1; }
   .sd-filters select { flex: 1 1 150px; }
 }
+
+/* App del panel instalada (PWA) */
+.admin-offline { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: #fdecea; color: #8a1c12; border: 1px solid #f5c2bd; font-size: .9rem; }
+button.admin-menu-link { width: 100%; text-align: left; font-family: inherit; background: none; border: 0; cursor: pointer; }
