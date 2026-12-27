@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 import { formatPrice } from '../data/catalog'
 import { PAYMENT_METHODS, paymentLabel, salesApi, type Sale } from '../api/sales'
 import { useAuth } from '../context/AuthContext'
+import { useProducts } from '../context/ProductsContext'
 import Icon from '../components/Icon'
 import { countOrders, groupOrders } from '../utils/salesStats'
+import { SaleThumbStack } from './SaleThumbs'
 
 const dateTimeFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -29,6 +31,7 @@ const revenue = (s: Sale) => s.quantity * s.unitPrice
 // Ventas del vendedor: registra ventas a precio de catálogo o mayor y ve solo las suyas (sin costos ni ganancias)
 export default function SellerSales() {
   const { session } = useAuth()
+  const { getProduct } = useProducts()
   const [period, setPeriod] = useState<Period>('today')
   const [sales, setSales] = useState<Sale[] | null>(null)
   const [error, setError] = useState('')
@@ -117,7 +120,8 @@ export default function SellerSales() {
           <ul className="dash-list seller-sales">
             {orders.map(({ key, first: s, lines, revenue: total }) => (
               <li key={key}>
-                <span>
+                <SaleThumbStack lines={lines} find={getProduct} max={2} />
+                <span className="seller-sale-text">
                   {lines.length === 1 ? (
                     <>
                       {s.color && <span className="swatch sm" style={{ background: s.color }} />} <strong>{s.quantity} ×</strong> {s.productName}

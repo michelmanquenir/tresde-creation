@@ -34,7 +34,7 @@ export function toInputDate(d: Date): string {
 
 /** "AAAA-MM-DD" → 00:00 hora local de ese día (null si no es válida). */
 export function fromInputDate(value: string): Date | null {
-  const m = /^(d{4})-(d{2})-(d{2})$/.exec(value)
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!m) return null
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
   return Number.isNaN(d.getTime()) ? null : d
@@ -142,6 +142,10 @@ export type Bucket = { key: string; label: string; revenue: number; units: numbe
 const pad = (n: number) => String(n).padStart(2, '0')
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
+/** Clave de la barra del gráfico a la que pertenece una fecha: "AAAA-MM-DD" o "AAAA-MM" (hora local). */
+export const bucketKey = (d: Date, unit: 'day' | 'month') =>
+  unit === 'day' ? toInputDate(d) : `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+
 /** Ventas agrupadas por día (rangos de hasta ~2 meses) o por mes, incluyendo los períodos sin ventas. */
 export function buckets(sales: Sale[], from?: Date, to?: Date): { unit: 'day' | 'month'; items: Bucket[] } {
   const dates = sales.map((s) => new Date(s.soldAt))
@@ -150,8 +154,7 @@ export function buckets(sales: Sale[], from?: Date, to?: Date): { unit: 'day' | 
   const days = (Number(end) - Number(start)) / 86400000
   const unit = days <= 62 ? 'day' : 'month'
 
-  const keyOf = (d: Date) =>
-    unit === 'day' ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+  const keyOf = (d: Date) => bucketKey(d, unit)
   const map = new Map<string, Bucket>()
   const cursor = unit === 'day' ? new Date(start.getFullYear(), start.getMonth(), start.getDate()) : new Date(start.getFullYear(), start.getMonth(), 1)
   for (let i = 0; cursor < end && i < 400; i++) {
@@ -170,14 +173,14 @@ export function buckets(sales: Sale[], from?: Date, to?: Date): { unit: 'day' | 
   return { unit, items: [...map.values()] }
 }
 
-export type ProductRank = { key: string; name: string; units: number; revenue: number; profit: number | null }
+export type ProductRank = { key: string; name: string; sale: Sale; units: number; revenue: number; profit: number | null }
 
 /** Productos más vendidos (por ingreso). */
 export function topProducts(sales: Sale[], limit = 6): ProductRank[] {
   const map = new Map<string, ProductRank>()
   for (const s of sales) {
     const key = s.productId ?? s.productName
-    const r = map.get(key) ?? { key, name: s.productName, units: 0, revenue: 0, profit: 0 }
+    const r = map.get(key) ?? { key, name: s.productName, sale: s, units: 0, revenue: 0, profit: 0 }
     r.units += s.quantity
     r.revenue += saleRevenue(s)
     const p = saleProfit(s)

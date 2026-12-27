@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { formatPrice } from '../data/catalog'
+import { formatPrice, type Product } from '../data/catalog'
+import { adminApi } from '../api/products'
 import { paymentLabel, salesApi, type Sale, type SaleSeller } from '../api/sales'
 import { useProducts } from '../context/ProductsContext'
 import { formatCost } from '../utils/pricing'
@@ -24,6 +25,8 @@ import {
   groupOrders,
 } from '../utils/salesStats'
 import Icon from '../components/Icon'
+import SalesDayDialog from './SalesDayDialog'
+import { SaleThumb, SaleThumbStack } from './SaleThumbs'
 
 const dateFmt = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 const timeFmt = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit' })
@@ -43,7 +46,13 @@ export default function AdminSales() {
   const [sellers, setSellers] = useState<SaleSeller[]>([])
   const [sellerFilter, setSellerFilter] = useState('') // '' = todos
 
+  const [selectedBar, setSelectedBar] = useState<string | null>(null) // barra del gráfico con su detalle abierto
+  // Productos (también los ocultos) para mostrar la foto de lo vendido; si falla, se ve un ícono
+  const [products, setProducts] = useState<Map<string, Product>>(new Map())
+  const findProduct = useCallback((id?: string) => (id ? products.get(id) : undefined), [products])
+
   useEffect(() => {
+    adminApi.list().then((l) => setProducts(new Map(l.map((p) => [p.id, p])))).catch(() => {})
     salesApi.sellers().then(setSellers).catch(() => {})
   }, [])
 
@@ -277,19 +286,29 @@ export default function AdminSales() {
       {sales && list.length > 0 && (
         <div className="sales-grid">
           <section className="panel sales-chart-panel">
-            <h2 className="legend">Ingresos por {chart.unit === 'day' ? 'día' : 'mes'}</h2>
-            <div className="sales-chart" role="img" aria-label={`Gráfico de ingresos por ${chart.unit === 'day' ? 'día' : 'mes'}`}>
+            <div className="sales-top-head">
+              <h2 className="legend">Ingresos por {chart.unit === 'day' ? 'día' : 'mes'}</h2>
+              <span className="muted small">Toca una barra para ver sus ventas</span>
+            </div>
+            <div className="sales-chart" role="group" aria-label={`Gráfico de ingresos por ${chart.unit === 'day' ? 'día' : 'mes'}`}>
               <span className="sales-chart-max">{compact(maxRevenue)}</span>
               <div className="sales-chart-bars">
                 {chart.items.map((b, i) => (
-                  <div key={b.key} className="sales-chart-col" tabIndex={0} aria-label={`${b.label}: ${formatPrice(b.revenue)}`}>
+                  <button
+                    key={b.key}
+                    type="button"
+                    className="sales-chart-col"
+                    disabled={b.units === 0}
+                    onClick={() => setSelectedBar(b.key)}
+                    aria-label={`${b.label}: ${formatPrice(b.revenue)}, ${b.units} unidades. Ver detalle`}
+                  >
                     <span className="sales-chart-tip">
                       <strong>{formatPrice(b.revenue)}</strong>
                       {b.label} · {b.units} u.
                     </span>
                     <span className="sales-chart-bar" style={{ height: `${(b.revenue / maxRevenue) * 100}%` }} />
                     <span className="sales-chart-label">{i % labelEvery === 0 ? b.label : ''}</span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
@@ -303,6 +322,7 @@ export default function AdminSales() {
             <ul className="dash-bars sales-top">
               {top.map((p) => (
                 <li key={p.key} title={`${p.units} u. · ${formatPrice(p.revenue)}${p.profit !== null ? ` · ganancia ${formatCost(Math.round(p.profit))}` : ''}`}>
+                  <SaleThumb sale={p.sale} find={findProduct} size="sm" />
                   <span className="dash-bar-label">{p.name}</span>
                   <span className="dash-bar-track">
                     <span className="dash-bar-fill" style={{ width: `${(p.revenue / maxTop) * 100}%` }} />
@@ -393,6 +413,7 @@ export default function AdminSales() {
                       {multi ? (
                         <button type="button" className="sales-toggle" onClick={() => toggle(o.key)} aria-expanded={open}>
                           <Icon name={open ? 'minus' : 'plus'} size={14} />
+                          <SaleThumbStack lines={o.lines} find={findProduct} />
                           <span>
                             <strong>{o.lines.length} productos · {o.units} u.</strong>
                             <span className="muted small sales-meta sales-names">
@@ -402,6 +423,7 @@ export default function AdminSales() {
                         </button>
                       ) : (
                         <>
+                          <SaleThumb sale={s} find={findProduct} />
                           {s.color && <span className="swatch sm" style={{ background: s.color }} />}
                           <span>
                             <strong>{s.quantity} × </strong>
@@ -461,6 +483,7 @@ export default function AdminSales() {
                         return (
                           <li key={l.id} className="sales-line">
                             <span className="sales-product">
+                              <SaleThumb sale={l} find={findProduct} />
                               {l.color && <span className="swatch sm" style={{ background: l.color }} />}
                               <span>
                                 <strong>{l.quantity} × </strong>
@@ -497,6 +520,18 @@ export default function AdminSales() {
           </div>
         )}
       </section>
+
+      {selectedBar && (
+        <SalesDayDialog
+          selected={selectedBar}
+          unit={chart.unit}
+          items={chart.items}
+          sales={list}
+          find={findProduct}
+          onSelect={setSelectedBar}
+          onClose={() => setSelectedBar(null)}
+        />
+      )}
     </>
   )
 }

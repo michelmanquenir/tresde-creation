@@ -914,3 +914,66 @@
 /* App del panel instalada (PWA) */
 .admin-offline { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: #fdecea; color: #8a1c12; border: 1px solid #f5c2bd; font-size: .9rem; }
 button.admin-menu-link { width: 100%; text-align: left; font-family: inherit; background: none; border: 0; cursor: pointer; }
+
+/* ───────── Fotos en las ventas ───────── */
+.sale-thumb { flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--surface-2); color: var(--ink-2); }
+.sale-thumb.is-sm { width: 32px; height: 32px; border-radius: 6px; }
+.sale-thumb.is-lg { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; }
+.sale-thumb .product-img { width: 100%; height: 100%; object-fit: cover; }
+.sale-thumb .placeholder-icon svg { width: 18px; height: 18px; }
+.sale-thumb.is-lg .placeholder-icon svg { width: 36px; height: 36px; }
+.sale-thumb-stack { display: flex; flex-shrink: 0; }
+.sale-thumb-stack .sale-thumb { box-shadow: 0 0 0 2px var(--surface); }
+.sale-thumb-stack .sale-thumb + .sale-thumb { margin-left: -16px; }
+.sale-thumb-more { font-size: .8rem; font-weight: 700; color: var(--ink); }
+.sales-toggle { align-items: center; }
+.sales-toggle > svg { margin-top: 0; }
+.sales-top li { grid-template-columns: 32px minmax(90px, 1.2fr) 1.3fr auto; }
+.seller-sales li > .sale-thumb-stack { display: flex; overflow: visible; }
+.seller-sales li > .seller-sale-text { flex: 1; overflow: hidden; }
+
+/* Barras del gráfico: abren el detalle del día */
+button.sales-chart-col { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 4px 4px 0 0; }
+button.sales-chart-col:disabled { cursor: default; }
+button.sales-chart-col:not(:disabled):hover { background: var(--surface-2); }
+button.sales-chart-col:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ───────── Detalle del día (al tocar una barra) ───────── */
+.day-dialog { position: fixed; inset: 0 0 0 auto; width: min(560px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--surface); color: var(--ink); box-shadow: -20px 0 60px -20px rgba(var(--shadow-rgb), .5); }
+.day-dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.day-dialog[open] { animation: day-in .22s ease-out; }
+@keyframes day-in { from { transform: translateX(40px); opacity: 0; } }
+.day-dialog-inner { height: 100%; display: flex; flex-direction: column; }
+.day-head { display: flex; align-items: center; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.day-head h2 { flex: 1; margin: 0; font-size: 1.1rem; text-align: center; }
+.day-head h2::first-letter { text-transform: uppercase; }
+.day-head .icon-btn:disabled { opacity: .3; cursor: default; }
+.day-next svg { transform: rotate(180deg); }
+.day-close { margin-left: 6px; }
+.day-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 32px; }
+.day-body h3 { margin: 24px 0 10px; font-size: 1rem; }
+.day-stats { display: grid; grid-template-columns: 1.3fr 1.3fr .8fr .9fr; gap: 8px; margin: 0; }
+.day-stats > div { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.day-stats dt { font-size: .78rem; color: var(--ink-2); }
+.day-stats dd { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.day-stats .is-loss { color: #c0392b; }
+.day-payments { margin: 10px 0 0; }
+.day-products { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 14px 12px; }
+.day-products li { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.day-product-photo { position: relative; display: block; margin-bottom: 4px; }
+.day-qty { position: absolute; right: 6px; bottom: 6px; padding: 2px 8px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: .8rem; font-weight: 700; }
+.day-product-name { font-size: .88rem; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.day-orders { list-style: none; margin: 0; padding: 0; }
+.day-orders > li { padding: 12px 0; border-top: 1px solid var(--line); }
+.day-orders p { margin: 8px 0 0; overflow-wrap: anywhere; }
+.day-order-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.day-order-head > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.day-lines { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: .92rem; }
+.day-lines li { display: flex; align-items: center; gap: 10px; }
+.day-line-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+@media (max-width: 560px) {
+  .day-body { padding: 14px 16px 32px; }
+  .day-stats { grid-template-columns: 1fr 1fr; }
+  .day-products { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .day-dialog[open] { animation: none; } }
