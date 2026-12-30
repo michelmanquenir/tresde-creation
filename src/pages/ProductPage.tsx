@@ -6,7 +6,7 @@ import { useCart } from '../context/CartContext'
 import { useProducts } from '../context/ProductsContext'
 import Icon from '../components/Icon'
 import ProductCard from '../components/ProductCard'
-import ProductImage from '../components/ProductImage'
+import ProductGallery from '../components/ProductGallery'
 import LoadState from '../components/LoadState'
 import NotFound from './NotFound'
 
@@ -18,7 +18,6 @@ export default function ProductPage() {
   // key={id} en App reinicia este estado al cambiar de producto
   const [pickedColor, setColor] = useState('')
   const [qty, setQty] = useState(1)
-  const [imageIndex, setImageIndex] = useState(0)
   const { add, available } = useCart()
 
   if (status !== 'ready') {
@@ -37,7 +36,6 @@ export default function ProductPage() {
 
   const category = getCategory(product.category)
   const cats = productCategories(product)
-  const images = product.images ?? []
   const related = visibleProducts
     .filter((p) => p.id !== product.id && productCategories(p).some((c) => cats.includes(c)))
     .slice(0, 4)
@@ -50,25 +48,7 @@ export default function ProductPage() {
       </nav>
 
       <div className="pdp">
-        <div className="pdp-gallery">
-          <div className="pdp-media">
-            <ProductImage product={product} color={color} index={imageIndex} />
-          </div>
-          {images.length > 1 && (
-            <div className="pdp-thumbs">
-              {images.map((src, i) => (
-                <button
-                  key={i}
-                  className={i === imageIndex ? 'active' : ''}
-                  onClick={() => setImageIndex(i)}
-                  aria-label={`Ver foto ${i + 1}`}
-                >
-                  <img src={src} alt="" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <ProductGallery product={product} color={color} />
 
         <div className="pdp-info">
           <span className="card-cat">
