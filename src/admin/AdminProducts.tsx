@@ -42,6 +42,16 @@ const SORT_OPTIONS: { value: string; label: string }[] = [
   { value: 'status:desc', label: 'Ocultos primero' },
 ]
 
+// La casilla "No mostrar ocultos" se recuerda en este navegador
+const HIDE_KEY = 'tresd-productos-sin-ocultos'
+const readHideHidden = () => {
+  try {
+    return localStorage.getItem(HIDE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export default function AdminProducts() {
   const { reload: reloadStore } = useProducts()
   const { categories, getCategory } = useCategories()
@@ -57,6 +67,16 @@ export default function AdminProducts() {
   const fileInput = useRef<HTMLInputElement>(null)
   const costSettings = useCostSettings()
   const [sort, setSort] = useState<Sort>(null)
+  const [hideHidden, setHideHidden] = useState(readHideHidden)
+
+  const onHideHidden = (value: boolean) => {
+    setHideHidden(value)
+    try {
+      localStorage.setItem(HIDE_KEY, value ? '1' : '0')
+    } catch {
+      /* sin almacenamiento: solo dura esta visita */
+    }
+  }
 
   const load = () =>
     adminApi
@@ -72,11 +92,17 @@ export default function AdminProducts() {
     load()
   }, [])
 
-  const list = useMemo(() => {
+  // Lo que coincide con la búsqueda y la categoría, y cuántos de esos están ocultos
+  const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const filtered = products.filter(
+    return products.filter(
       (p) => (!category || productCategories(p).includes(category)) && (!q || p.name.toLowerCase().includes(q)),
     )
+  }, [products, query, category])
+  const hiddenMatches = matches.filter((p) => p.hidden).length
+
+  const list = useMemo(() => {
+    const filtered = hideHidden ? matches.filter((p) => !p.hidden) : matches
     if (!sort) return filtered
     const catName = (p: Product) => getCategory(p.category)?.name ?? ''
     const cmp: Record<SortKey, (a: Product, b: Product) => number> = {
@@ -89,7 +115,7 @@ export default function AdminProducts() {
     const sign = sort.dir === 'asc' ? 1 : -1
     // Empates: por nombre, para que el orden no salte
     return [...filtered].sort((a, b) => sign * cmp[sort.key](a, b) || a.name.localeCompare(b.name, 'es'))
-  }, [products, query, category, sort, getCategory])
+  }, [matches, hideHidden, sort, getCategory])
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: FIRST_DIR[key] }))
@@ -238,6 +264,10 @@ export default function AdminProducts() {
         >
           {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
+        <label className="toolbar-check">
+          <input type="checkbox" checked={hideHidden} onChange={(e) => onHideHidden(e.target.checked)} />
+          No mostrar ocultos{hiddenMatches > 0 && <span className="muted">({hiddenMatches})</span>}
+        </label>
         <div className="admin-toolbar-actions">
           <button className="btn btn-ghost btn-sm" onClick={onExport} title="Descargar respaldo en JSON">
             <Icon name="download" size={16} /> Exportar
@@ -252,8 +282,21 @@ export default function AdminProducts() {
       {list.length === 0 ? (
         <div className="empty">
           <Icon name="image" size={36} />
-          <p className="muted">{products.length ? 'Ningún producto coincide con la búsqueda.' : 'Aún no tienes productos.'}</p>
-          <Link to="/admin/productos/nuevo" className="btn btn-primary">Crear el primero</Link>
+          {matches.length > 0 ? (
+            <>
+              <p className="muted">
+                {hiddenMatches === 1 ? 'Hay 1 producto que coincide, pero está oculto.' : `Hay ${hiddenMatches} productos que coinciden, pero están ocultos.`}
+              </p>
+              <button type="button" className="btn btn-primary" onClick={() => onHideHidden(false)}>Mostrar ocultos</button>
+            </>
+          ) : products.length > 0 ? (
+            <p className="muted">Ningún producto coincide con la búsqueda.</p>
+          ) : (
+            <>
+              <p className="muted">Aún no tienes productos.</p>
+              <Link to="/admin/productos/nuevo" className="btn btn-primary">Crear el primero</Link>
+            </>
+          )}
         </div>
       ) : (
         <div className="admin-table" role="table" aria-label="Lista de productos">

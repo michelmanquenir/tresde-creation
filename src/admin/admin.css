@@ -16,6 +16,8 @@
 .admin-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
 .admin-search { margin: 0; max-width: 340px; }
 .admin-toolbar select { height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+.toolbar-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: .92rem; cursor: pointer; user-select: none; }
+.toolbar-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .admin-toolbar-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 
 .admin-table { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
