@@ -1,43 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { DELIVERIES_CHANGED_EVENT, deliveriesApi } from '../api/deliveries'
 import { ROLE_LABEL, isSeller } from '../auth/authService'
 import { PANEL_LOGIN_PATH, isInstalledApp, useNoIndex, useOnline, usePanelApp } from '../auth/panelAccess'
 import Icon from '../components/Icon'
+import AdminMenu from './AdminMenu'
 import ThemePicker from '../components/ThemePicker'
 import './admin.css'
 
-// Menú del panel. "Productos" queda activo también al editar un producto.
-// adminOnly: solo lo ve el administrador (los trabajadores no).
-// seller: lo ve también el vendedor (que solo ve estas opciones).
+// El menú y sus grupos están en AdminMenu.tsx
 const SELLER_HOME = '/admin/ventas/nueva'
 const SELLER_PATHS = ['/admin/ventas/nueva', '/admin/ventas', '/admin/productos']
-const MENU = [
-  { to: '/admin', label: 'Inicio', icon: 'home', isActive: (p: string) => p === '/admin' },
-  {
-    to: '/admin/productos',
-    label: 'Productos',
-    icon: 'layers',
-    isActive: (p: string) => p.startsWith('/admin/productos') && p !== '/admin/productos/nuevo',
-    seller: true,
-  },
-  { to: '/admin/productos/nuevo', label: 'Nuevo producto', icon: 'plus', isActive: (p: string) => p === '/admin/productos/nuevo' },
-  { to: '/admin/ventas/nueva', label: 'Nueva venta', icon: 'cart', isActive: (p: string) => p === '/admin/ventas/nueva', seller: true },
-  { to: '/admin/ventas', label: 'Ventas', icon: 'chart', isActive: (p: string) => p === '/admin/ventas', seller: true },
-  { to: '/admin/ventas/detalle', label: 'Detalle de ventas', icon: 'receipt', isActive: (p: string) => p === '/admin/ventas/detalle' },
-  { to: '/admin/inventario', label: 'Inventario', icon: 'box', isActive: (p: string) => p === '/admin/inventario' },
-  { to: '/admin/entregas', label: 'Entregas', icon: 'truck', isActive: (p: string) => p === '/admin/entregas' },
-  { to: '/admin/cuadratura', label: 'Cuadratura', icon: 'wallet', isActive: (p: string) => p === '/admin/cuadratura', adminOnly: true },
-  { to: '/admin/categorias', label: 'Categorías', icon: 'layers', isActive: (p: string) => p === '/admin/categorias' },
-  { to: '/admin/filamentos', label: 'Filamentos', icon: 'palette', isActive: (p: string) => p === '/admin/filamentos' },
-  { to: '/admin/accesorios', label: 'Accesorios', icon: 'key', isActive: (p: string) => p === '/admin/accesorios' },
-  { to: '/admin/llaveros', label: 'Llaveros 3D', icon: 'key', isActive: (p: string) => p === '/admin/llaveros' },
-  { to: '/admin/qr', label: 'Códigos QR', icon: 'qr', isActive: (p: string) => p === '/admin/qr', adminOnly: true },
-  { to: '/admin/usuarios', label: 'Usuarios', icon: 'user', isActive: (p: string) => p === '/admin/usuarios', adminOnly: true },
-  { to: '/admin/configuracion', label: 'Configuración', icon: 'gear', isActive: (p: string) => p === '/admin/configuracion', adminOnly: true },
-]
 
 export default function AdminLayout() {
   const { session, logout } = useAuth()
@@ -105,22 +80,7 @@ export default function AdminLayout() {
 
         {/* En móvil, el menú se cierra al elegir una opción */}
         <nav className="admin-menu" onClick={(e) => (e.target as Element).closest('a') && setMenuOpen(false)}>
-          <p className="admin-menu-label">Gestión</p>
-          {MENU.filter((item) =>
-            seller ? 'seller' in item : !('adminOnly' in item) || session?.role === 'ADMIN',
-          ).map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end
-              className={() => `admin-menu-link ${item.isActive(pathname) ? 'active' : ''}`}
-            >
-              <Icon name={item.icon} size={19} /> {item.label}
-              {item.to === '/admin/entregas' && pendingDeliveries > 0 && (
-                <span className="menu-badge" aria-label={`${pendingDeliveries} por recibir`}>{pendingDeliveries}</span>
-              )}
-            </NavLink>
-          ))}
+          <AdminMenu role={session?.role} pendingDeliveries={pendingDeliveries} />
 
           <p className="admin-menu-label">Tienda</p>
           <Link to="/" className="admin-menu-link">
